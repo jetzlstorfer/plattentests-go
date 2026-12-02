@@ -4,8 +4,8 @@ go 1.27
 
 require (
 	// Azure services
-	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.2
-	github.com/PuerkitoBio/goquery v1.13.0
+	github.com/Azure/azure-sdk-for-go/sdk/storage/azblob v1.8.3
+	github.com/PuerkitoBio/goquery v1.14.0
 
 	// String algorithms
 	github.com/agnivade/levenshtein v1.2.2
@@ -19,11 +19,11 @@ require (
 	// Spotify API
 	github.com/zmb3/spotify/v2 v2.4.3
 	// HTML parsing and HTTP utilities
-	golang.org/x/net v0.62.0
+	golang.org/x/net v0.63.0
 
 	// OAuth2 and text processing
-	golang.org/x/oauth2 v0.37.0
-	golang.org/x/text v0.43.0
+	golang.org/x/oauth2 v0.38.0
+	golang.org/x/text v0.44.0
 )
 
 require (
@@ -60,8 +60,8 @@ require (
 	github.com/zeebo/xxh3 v1.1.0 // indirect
 	go.mongodb.org/mongo-driver/v2 v2.9.2 // indirect
 	golang.org/x/arch v0.32.0 // indirect
-	golang.org/x/crypto v0.58.0 // indirect
+	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/exp v0.0.0-20261009195045-ca0d7ba23607 // indirect
-	golang.org/x/sys v0.49.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 )
