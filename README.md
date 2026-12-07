@@ -74,6 +74,16 @@ See **[`docs/easy-auth-setup.md`](docs/easy-auth-setup.md)** for the full guide,
 
 💡 For your own convenience, make use of Codespaces or run it locally as devcontainer.
 
+For Podman, start your Podman machine and set VS Code's **Dev Containers: Docker Path**
+(`dev.containers.dockerPath`) to `podman`. Then run **Dev Containers: Rebuild and
+Reopen in Container**.
+
+The devcontainer does not bind-mount host credential files, so startup works on
+Windows without a `HOME` environment variable or existing CLI credential files.
+If needed, sign in inside the container with `gh auth login` and
+`az login --use-device-code`. These CLI sign-ins must be repeated after a container
+rebuild.
+
 There is a `Makefile` with multiple targets to be used. 
 
 - To create a token and store it in Azure:
