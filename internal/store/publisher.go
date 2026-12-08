@@ -14,6 +14,8 @@ import (
 const currentPointerPath = "snapshots/current.json"
 const maxPublishAttempts = 64
 
+// PublishSnapshot writes value as a new immutable revision, then moves the
+// current pointer to it with an ETag compare-and-swap.
 func PublishSnapshot(ctx context.Context, blobs BlobStore, value snapshot.Snapshot) (snapshot.CurrentPointer, error) {
 	if err := value.Validate(); err != nil {
 		return snapshot.CurrentPointer{}, fmt.Errorf("validate snapshot: %w", err)
@@ -103,6 +105,7 @@ func readCurrentPointer(ctx context.Context, blobs BlobStore) (int64, string, bo
 	return pointer.Revision, etag, true, nil
 }
 
+// LoadCurrentSnapshot reads and validates the snapshot named by the current pointer.
 func LoadCurrentSnapshot(ctx context.Context, blobs BlobStore) (snapshot.Snapshot, snapshot.CurrentPointer, error) {
 	pointerData, _, err := blobs.Read(ctx, currentPointerPath)
 	if err != nil {

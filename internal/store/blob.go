@@ -7,21 +7,25 @@ import (
 	"sync"
 )
 
+// Errors returned by BlobStore implementations.
 var (
 	ErrNotFound           = errors.New("blob not found")
 	ErrPreconditionFailed = errors.New("blob write precondition failed")
 )
 
+// WriteCondition makes a blob write conditional on an ETag or absence.
 type WriteCondition struct {
 	ETag        string
 	IfNotExists bool
 }
 
+// BlobStore reads and conditionally writes named blobs with ETags.
 type BlobStore interface {
 	Read(ctx context.Context, name string) ([]byte, string, error)
 	Write(ctx context.Context, name string, data []byte, condition WriteCondition) (string, error)
 }
 
+// MemoryBlobStore is an in-memory BlobStore for tests and local runs.
 type MemoryBlobStore struct {
 	mu      sync.RWMutex
 	blobs   map[string]memoryBlob
@@ -33,6 +37,7 @@ type memoryBlob struct {
 	etag string
 }
 
+// NewMemoryBlobStore returns an empty MemoryBlobStore.
 func NewMemoryBlobStore() *MemoryBlobStore {
 	return &MemoryBlobStore{blobs: make(map[string]memoryBlob)}
 }

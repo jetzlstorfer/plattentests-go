@@ -20,6 +20,7 @@ import (
 
 const storageQueueAPIVersion = "2022-11-02"
 
+// QueueMessage is a received Storage Queue message.
 type QueueMessage struct {
 	ID           string
 	PopReceipt   string
@@ -27,12 +28,14 @@ type QueueMessage struct {
 	Body         []byte
 }
 
+// MessageQueue sends, receives and deletes queue messages.
 type MessageQueue interface {
 	Send(ctx context.Context, body []byte) error
 	Receive(ctx context.Context, visibilityTimeout time.Duration) (*QueueMessage, error)
 	Delete(ctx context.Context, message QueueMessage) error
 }
 
+// AzureQueue is a MessageQueue backed by Azure Storage Queue.
 type AzureQueue struct {
 	account    string
 	name       string
@@ -40,9 +43,10 @@ type AzureQueue struct {
 	client     *http.Client
 }
 
+// NewAzureQueue connects to queue name using the default Azure credential.
 func NewAzureQueue(account, name string) (*AzureQueue, error) {
 	if strings.TrimSpace(account) == "" || !validQueueName(name) {
-		return nil, fmt.Errorf("Azure storage account and a valid queue name are required")
+		return nil, fmt.Errorf("azure storage account and a valid queue name are required")
 	}
 	credential, err := azidentity.NewDefaultAzureCredential(nil)
 	if err != nil {
@@ -56,6 +60,7 @@ func NewAzureQueue(account, name string) (*AzureQueue, error) {
 	}, nil
 }
 
+// Send enqueues body as a base64-encoded message.
 func (q *AzureQueue) Send(ctx context.Context, body []byte) error {
 	message := struct {
 		XMLName xml.Name `xml:"QueueMessage"`
@@ -72,6 +77,8 @@ func (q *AzureQueue) Send(ctx context.Context, body []byte) error {
 	return q.do(request, http.StatusCreated)
 }
 
+// Receive dequeues at most one message, hiding it for visibilityTimeout. It
+// returns nil when the queue is empty.
 func (q *AzureQueue) Receive(ctx context.Context, visibilityTimeout time.Duration) (*QueueMessage, error) {
 	seconds := int(visibilityTimeout.Seconds())
 	if seconds < 1 {
@@ -93,7 +100,7 @@ func (q *AzureQueue) Receive(ctx context.Context, visibilityTimeout time.Duratio
 	if err != nil {
 		return nil, fmt.Errorf("receive queue message: %w", err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("receive queue message returned HTTP %d", response.StatusCode)
 	}
@@ -124,6 +131,7 @@ func (q *AzureQueue) Receive(ctx context.Context, visibilityTimeout time.Duratio
 	}, nil
 }
 
+// Delete removes a received message using its pop receipt.
 func (q *AzureQueue) Delete(ctx context.Context, message QueueMessage) error {
 	if message.ID == "" || message.PopReceipt == "" {
 		return fmt.Errorf("queue message id and pop receipt are required")
@@ -169,9 +177,9 @@ func (q *AzureQueue) do(request *http.Request, expectedStatus int) error {
 	if err != nil {
 		return fmt.Errorf("send Azure Queue request: %w", err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != expectedStatus {
-		return fmt.Errorf("Azure Queue request returned HTTP %d, want %d", response.StatusCode, expectedStatus)
+		return fmt.Errorf("azure queue request returned HTTP %d, want %d", response.StatusCode, expectedStatus)
 	}
 	return nil
 }
@@ -185,7 +193,7 @@ func validQueueName(name string) bool {
 		return false
 	}
 	for _, char := range name {
-		if !(char >= 'a' && char <= 'z') && !(char >= '0' && char <= '9') && char != '-' {
+		if (char < 'a' || char > 'z') && (char < '0' || char > '9') && char != '-' {
 			return false
 		}
 	}

@@ -8,13 +8,16 @@ import (
 	"github.com/jetzlstorfer/plattentests-go/internal/snapshot"
 )
 
+// Target selects which Spotify playlist a run updates.
 type Target string
 
+// Supported playlist targets.
 const (
 	TargetTest Target = "test"
 	TargetProd Target = "prod"
 )
 
+// ParseTarget normalizes value and returns it if it names a supported target.
 func ParseTarget(value string) (Target, error) {
 	target := Target(strings.ToLower(strings.TrimSpace(value)))
 	if target != TargetTest && target != TargetProd {
@@ -23,8 +26,10 @@ func ParseTarget(value string) (Target, error) {
 	return target, nil
 }
 
+// Status is the lifecycle state of a playlist run.
 type Status string
 
+// Playlist run states.
 const (
 	StatusQueued    Status = "queued"
 	StatusRunning   Status = "running"
@@ -32,11 +37,13 @@ const (
 	StatusFailed    Status = "failed"
 )
 
+// Request is the queue message that asks the worker to process a run.
 type Request struct {
 	RunID  string `json:"runId"`
 	Target Target `json:"target"`
 }
 
+// Summary reports Spotify matching results for a finished run.
 type Summary struct {
 	TotalTracks             int      `json:"totalTracks"`
 	FoundTracks             int      `json:"foundTracks"`
@@ -47,6 +54,7 @@ type Summary struct {
 	AlreadyInProdTracks     int      `json:"alreadyInProdTracks"`
 }
 
+// Run is the persisted state of a playlist run.
 type Run struct {
 	RunID         string            `json:"runId"`
 	Target        Target            `json:"target"`
@@ -62,6 +70,7 @@ type Run struct {
 	Records       []snapshot.Record `json:"records,omitempty"`
 }
 
+// Idempotency maps a client idempotency key to the run it created.
 type Idempotency struct {
 	RunID  string `json:"runId"`
 	Target Target `json:"target"`

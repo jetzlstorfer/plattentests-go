@@ -64,7 +64,7 @@ func run() error {
 
 func newAPI(origin, allowedUsers string, snapshots, runs store.BlobStore, queue store.MessageQueue) *gin.Engine {
 	engine := gin.New()
-	engine.SetTrustedProxies(nil)
+	_ = engine.SetTrustedProxies(nil)
 	engine.Use(gin.Recovery(), corsMiddleware(origin), noStoreMiddleware())
 	engine.GET("/healthz", func(c *gin.Context) {
 		c.Status(http.StatusNoContent)

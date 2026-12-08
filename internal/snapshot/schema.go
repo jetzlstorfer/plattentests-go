@@ -8,8 +8,10 @@ import (
 	"github.com/jetzlstorfer/plattentests-go/cmd/crawler"
 )
 
+// SchemaVersion is the snapshot and pointer schema version written by this build.
 const SchemaVersion = 1
 
+// Snapshot is an immutable, validated set of weekly records.
 type Snapshot struct {
 	SchemaVersion   int       `json:"schemaVersion"`
 	Revision        int64     `json:"revision"`
@@ -19,6 +21,7 @@ type Snapshot struct {
 	Records         []Record  `json:"records"`
 }
 
+// Record is one reviewed album in a snapshot.
 type Record struct {
 	ID                string  `json:"id"`
 	Image             string  `json:"image"`
@@ -34,6 +37,7 @@ type Record struct {
 	IsRecordOfTheWeek bool    `json:"isRecordOfTheWeek"`
 }
 
+// Track is a track listed for a record.
 type Track struct {
 	Band        string `json:"band"`
 	Name        string `json:"name"`
@@ -42,6 +46,7 @@ type Track struct {
 	IsHighlight bool   `json:"isHighlight"`
 }
 
+// CurrentPointer identifies the snapshot blob that clients should load.
 type CurrentPointer struct {
 	SchemaVersion   int       `json:"schemaVersion"`
 	Revision        int64     `json:"revision"`
@@ -53,6 +58,7 @@ type CurrentPointer struct {
 	RecordCount     int       `json:"recordCount"`
 }
 
+// New converts crawled records into a validated snapshot.
 func New(records []crawler.Record, generatedAt time.Time) (Snapshot, error) {
 	year, week := generatedAt.UTC().ISOWeek()
 	snapshot := Snapshot{
@@ -94,6 +100,7 @@ func New(records []crawler.Record, generatedAt time.Time) (Snapshot, error) {
 	return snapshot, nil
 }
 
+// Validate reports whether the snapshot is safe to publish.
 func (s Snapshot) Validate() error {
 	if s.SchemaVersion != SchemaVersion {
 		return fmt.Errorf("unsupported snapshot schema version %d", s.SchemaVersion)
@@ -132,6 +139,7 @@ func (s Snapshot) Validate() error {
 	return nil
 }
 
+// ToCrawlerRecords converts the snapshot back into crawler records.
 func (s Snapshot) ToCrawlerRecords() []crawler.Record {
 	records := make([]crawler.Record, len(s.Records))
 	for i, source := range s.Records {
@@ -162,6 +170,7 @@ func (s Snapshot) ToCrawlerRecords() []crawler.Record {
 	return records
 }
 
+// Validate reports whether the pointer references a well-formed snapshot.
 func (p CurrentPointer) Validate() error {
 	if p.SchemaVersion != SchemaVersion {
 		return fmt.Errorf("unsupported pointer schema version %d", p.SchemaVersion)

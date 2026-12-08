@@ -13,14 +13,16 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob/blob"
 )
 
+// AzureBlobStore is a BlobStore backed by an Azure Storage blob container.
 type AzureBlobStore struct {
 	client    *azblob.Client
 	container string
 }
 
+// NewAzureBlobStore connects to container using the default Azure credential.
 func NewAzureBlobStore(accountName, container string) (*AzureBlobStore, error) {
 	if accountName == "" || container == "" {
-		return nil, fmt.Errorf("Azure storage account and snapshot container are required")
+		return nil, fmt.Errorf("azure storage account and snapshot container are required")
 	}
 	credential, err := azidentity.NewDefaultAzureCredential(nil)
 	if err != nil {
