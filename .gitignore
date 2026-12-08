@@ -27,3 +27,7 @@ log.txt
 .env*
 plattentests-go
 webui/webui
+web/node_modules/
+web/app.bundle.js
+web/auth.bundle.js
+web/dist/

@@ -1,178 +1,95 @@
-# Easy Auth for Azure Container Apps
+# Easy Auth and PWA sign-in
 
-This document explains how Azure AD Easy Auth is integrated into the `plattentests-go`
-application and what manual steps you need to perform once when setting up a new environment.
+The static PWA uses MSAL.js for interactive sign-in and requests an access token
+for the playlist API. Azure Container Apps Easy Auth validates that bearer token
+before the API handler receives the request. The API checks the injected
+`X-MS-CLIENT-PRINCIPAL-ID` (Entra object ID) or `X-MS-CLIENT-PRINCIPAL-NAME`
+against `PLAYLIST_ALLOWED_USERS`. The UI itself and public snapshot/search reads
+remain anonymous.
 
----
+The API trusts this platform-injected identity header. Keep Easy Auth enabled on
+the API Container App and do not route around it or expose the container through
+another ingress. CORS is not an authentication mechanism.
 
-## How it works
+## Entra application registrations
 
-[Azure Container Apps authentication (Easy Auth)](https://learn.microsoft.com/azure/container-apps/authentication)
-is a built-in authentication layer managed by the Azure platform. When enabled it:
+Use the same tenant for the PWA SPA and the API unless a separate identity
+design is intentionally configured.
 
-1. Intercepts every incoming request before it reaches the application container.
-2. Validates the session cookie / bearer token against the configured identity provider (Azure AD).
-3. If the request is authenticated, forwards the user's identity to the container via HTTP headers:
-   | Header | Content |
-   |--------|---------|
-   | `X-MS-CLIENT-PRINCIPAL-NAME` | User's display name / UPN |
-   | `X-MS-CLIENT-PRINCIPAL-ID`   | User's object ID (GUID) |
-   | `X-MS-CLIENT-PRINCIPAL`      | Base64-encoded JSON of all claims |
+1. Register a single-tenant **API** application (`plattentests-api`). Under
+   **Expose an API**, set the Application ID URI to `api://<api-client-id>`,
+   add the delegated scope `playlist.create`, and set
+   `requestedAccessTokenVersion` to `2` in the manifest.
+2. Register a single-tenant **SPA** application (`plattentests-pwa`). Add a SPA
+   redirect URI for every PWA origin, without a trailing slash, for example
+   `https://<PWA-host>` and `https://<default-host>.azurestaticapps.net`; MSAL
+   uses `location.origin` unless `PWA_REDIRECT_URI` is set. Grant delegated
+   permission to the API scope. Admin consent may be required by tenant policy.
+3. `infra/main.bicep` configures the API Container App's Microsoft identity
+   provider with the v2.0 issuer and accepts both `api://<api-client-id>` and
+   the bare client ID as audiences.
+4. Require assignments or otherwise restrict who can sign in where supported;
+   the application allow-list remains the final playlist authorization check.
 
-The application reads the `X-MS-CLIENT-PRINCIPAL-NAME` header in the `/createPlaylist` handler.
-If the header is present the request is considered authenticated. If it is absent (Easy Auth not
-active, or the session cookie is missing), the handler redirects the browser to
-`/.auth/login/aad` and returns the user to the original `/createPlaylist` URL after sign-in.
+Set the PWA build variables in GitHub repository **Variables**:
 
----
-
-## One-time manual setup
-
-### 1. Create an Azure AD App Registration
-
-These steps are performed once per environment (dev / prod) in the Azure Portal or Azure CLI.
-
-#### Option A – Azure Portal
-
-1. Open **Azure Active Directory → App registrations → New registration**.
-2. **Name**: e.g. `plattentests-auth`
-3. **Supported account types**: *Accounts in this organizational directory only* (single tenant) or *Any Azure AD directory* depending on your audience.
-4. **Redirect URI** (Web): `https://<your-container-app-fqdn>/.auth/login/aad/callback`
-   - The FQDN is shown on the Container App overview page (e.g. `plattentests.nicegrass-abc123.westeurope.azurecontainerapps.io`).
-5. Click **Register**.
-6. Note the **Application (client) ID** — you will need it shortly.
-7. Go to **Certificates & secrets → New client secret**, create a secret, and note the **Value** (only shown once).
-
-#### Option B – Azure CLI
-
-```bash
-# Replace <FQDN> with your Container App's fully-qualified domain name
-FQDN="plattentests.nicegrass-abc123.westeurope.azurecontainerapps.io"
-
-az ad app create \
-  --display-name "plattentests-auth" \
-  --sign-in-audience AzureADMyOrg \
-  --web-redirect-uris "https://${FQDN}/.auth/login/aad/callback"
-
-# Note the appId from the output, then create a client secret
-APP_ID="<appId from previous command>"
-az ad app credential reset --id "$APP_ID" --append
-# Note the password (client secret) from the output
+```text
+PWA_CLIENT_ID=<SPA application client ID>
+PWA_AUTHORITY=https://login.microsoftonline.com/<tenant ID>
+PWA_API_SCOPE=api://<API application client ID>/playlist.create
+PWA_REDIRECT_URI=https://<PWA-host>/
+PWA_API_BASE_URL=https://<API-host>
 ```
 
----
+`PWA_REDIRECT_URI` may be omitted to use the current PWA origin. These values
+are public client configuration, not credentials. The app registration's SPA
+redirect URI must exactly match the deployed origin/path.
 
-### 2. Store secrets in GitHub
+The template sets these Container App environment variables from its
+`pwaOrigins` and `playlistAllowedUsers` parameters:
 
-Add the following repository secrets in **Settings → Secrets and variables → Actions**:
-
-| Secret name | Value |
-|-------------|-------|
-| `PLATTENTESTS_AAD_CLIENT_ID` | Application (client) ID from step 1 |
-| `PLATTENTESTS_AAD_CLIENT_SECRET` | Client secret value from step 1 |
-
-The existing `PLATTENTESTS_AZURE_TENANT_ID` secret is reused for the tenant ID.
-
-Once these two secrets are present the *Configure Easy Auth on containerapp* workflow step will
-automatically run on every deployment and keep the Container App authentication settings in sync.
-
----
-
-### 3. Verify Easy Auth is active
-
-After the next successful deployment run:
-
-```bash
-az containerapp auth show \
-  --name plattentests \
-  --resource-group aca-plattentests \
-  --query "{enabled: globalValidation.unauthenticatedClientAction, provider: identityProviders.azureActiveDirectory.enabled}"
+```text
+PWA_ORIGIN=https://<PWA-host>,https://<default-host>.azurestaticapps.net
+PLAYLIST_ALLOWED_USERS=<object ID(s) or principal name(s), comma-separated>
 ```
 
-Expected output:
-```json
-{
-  "enabled": "AllowAnonymous",
-  "provider": true
-}
-```
+Each CORS origin must be exact, without a trailing slash. Prefer object IDs in
+the allow-list (`az ad signed-in-user show --query id -o tsv`): they are
+immutable, while the principal name of a Microsoft account guest does not match
+its email or guest UPN. See [`deployment.md`](deployment.md) for all API/worker
+settings and required roles.
 
-Open `https://<FQDN>/createPlaylist` in a browser. The application should redirect you to
-`/.auth/login/aad`, Azure should send you through the Microsoft login page, and after sign-in you
-should be returned to `/createPlaylist`.
+## Easy Auth behavior
 
-Do not validate Easy Auth by opening `/.auth/login/aad/callback` directly in the browser address
-bar. That endpoint only works when Microsoft Entra redirects back with the expected auth state and
-parameters; direct access commonly returns HTTP 401.
+Configure the API Container App with Easy Auth enabled and anonymous access
+allowed for public GET routes and CORS preflight. A valid supplied bearer token
+must still be validated and forwarded as the platform identity header. The API
+returns 401 for a playlist write without that identity and 403 when the identity
+is not in the allow-list. A signed-in but unauthorized user must not be able to
+create either test or production runs.
 
----
+The API returns JSON and never starts a browser login redirect. The PWA handles
+sign-in, token acquisition, and token renewal through MSAL. Easy Auth must permit
+unauthenticated `OPTIONS` preflight requests so browsers can send the
+cross-origin `Authorization` header; the API CORS middleware allows only the
+configured PWA origin.
 
-## Authentication flow in production
+Verify in a real browser that:
 
-```
-Browser → Azure Container Apps ingress
-            │
-            ├─ No session cookie → redirect to /.auth/login/aad
-            │                       → Microsoft login → callback → set cookie
-            │
-            └─ Valid session cookie → forward request + X-MS-CLIENT-PRINCIPAL-NAME header
-                                        → plattentests-go app handles /createPlaylist
-```
+- the PWA obtains an API access token and redirects back to the configured SPA
+  URI;
+- an API request without a token reaches the app but cannot create a run;
+- a valid token from an allow-listed identity creates a test run;
+- an identity outside `PLAYLIST_ALLOWED_USERS` receives 403 and the API logs
+  its rejected `principal_id`;
+- a token with the wrong audience is rejected by Easy Auth;
+- CORS preflight works without a token and no other origin is allowed.
 
-The public `/` route remains accessible to anonymous users because the Container App is configured
-with `--unauthenticated-client-action AllowAnonymous`. Only `/createPlaylist` enforces
-authentication — the platform forwards the identity header only for authenticated sessions, and
-the application redirects anonymous browser requests into the Easy Auth login flow when the header
-is absent.
+Do not validate Easy Auth by opening its callback endpoint directly. It only
+works as part of the corresponding sign-in flow.
 
----
+## Legacy rollback app
 
-## Local development
-
-To test the `/createPlaylist` endpoint locally you need to simulate the Easy Auth header.
-You can use `curl` or any HTTP client:
-
-```bash
-curl -H "X-MS-CLIENT-PRINCIPAL-NAME: you@example.com" http://localhost:8081/createPlaylist
-```
-
-> **Note**: locally the header is not validated cryptographically — it is only checked for
-> presence. Do not expose the application directly to the internet without Easy Auth enabled on
-> the Container App.
-
----
-
-## Revoking access
-
-To disable Easy Auth without deleting the App Registration:
-
-```bash
-az containerapp auth update \
-  --name plattentests \
-  --resource-group aca-plattentests \
-  --enabled false
-```
-
-Remove the `PLATTENTESTS_AAD_CLIENT_ID` and `PLATTENTESTS_AAD_CLIENT_SECRET` GitHub secrets to
-prevent the workflow from re-enabling it.
-
----
-
-## Troubleshooting callback 401
-
-If `/.auth/login/aad/callback` returns 401 after an actual login flow (not direct browsing),
-check these items:
-
-1. App Registration has redirect URI exactly set to
-  `https://<FQDN>/.auth/login/aad/callback`.
-2. App Registration has ID token issuance enabled:
-  ```bash
-  az ad app update --id <APP_ID> --enable-id-token-issuance true
-  ```
-3. The configured tenant matches `PLATTENTESTS_AZURE_TENANT_ID`.
-4. Easy Auth provider config contains `clientId`, `tenantId`, and issuer pointing to that tenant:
-  ```bash
-  az containerapp auth microsoft show \
-    --name plattentests \
-    --resource-group aca-plattentests
-  ```
+The retained `webui` rollback deployment has its own Easy Auth setup from the
+legacy `/createPlaylist` flow. It remains manual-only until the PWA custom
+domain is cut over. Do not copy its cookie-based browser flow to the JSON API.

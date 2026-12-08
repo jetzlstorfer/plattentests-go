@@ -1,0 +1,47 @@
+name: Deploy PWA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-pwa
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Verify deployment configuration
+        env:
+          PWA_API_BASE_URL: ${{ vars.PWA_API_BASE_URL }}
+          PWA_CLIENT_ID: ${{ vars.PWA_CLIENT_ID }}
+          PWA_AUTHORITY: ${{ vars.PWA_AUTHORITY }}
+          PWA_API_SCOPE: ${{ vars.PWA_API_SCOPE }}
+        run: |
+          test -n "$PWA_API_BASE_URL" || { echo "::error::Set repository variable PWA_API_BASE_URL"; exit 1; }
+          test -n "$PWA_CLIENT_ID" || { echo "::error::Set repository variable PWA_CLIENT_ID"; exit 1; }
+          test -n "$PWA_AUTHORITY" || { echo "::error::Set repository variable PWA_AUTHORITY"; exit 1; }
+          test -n "$PWA_API_SCOPE" || { echo "::error::Set repository variable PWA_API_SCOPE"; exit 1; }
+
+      - name: Deploy to Azure Static Web Apps
+        uses: Azure/static-web-apps-deploy@v1
+        env:
+          PWA_API_BASE_URL: ${{ vars.PWA_API_BASE_URL }}
+          PWA_SNAPSHOT_BASE_URL: ${{ vars.PWA_SNAPSHOT_BASE_URL }}
+          PWA_CLIENT_ID: ${{ vars.PWA_CLIENT_ID }}
+          PWA_AUTHORITY: ${{ vars.PWA_AUTHORITY }}
+          PWA_API_SCOPE: ${{ vars.PWA_API_SCOPE }}
+          PWA_REDIRECT_URI: ${{ vars.PWA_REDIRECT_URI }}
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          action: upload
+          app_location: web
+          output_location: dist
+          app_build_command: npm ci && npm run build

@@ -1,6 +1,7 @@
 package creator
 
 import (
+	"context"
 	"os"
 	"testing"
 
@@ -63,6 +64,13 @@ func TestRemoveDuplicates(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestCreatePlaylistWithRecordsRejectsEmptySnapshot(t *testing.T) {
+	_, err := CreatePlaylistWithRecords(context.Background(), "playlist-id", nil)
+	if err == nil || err.Error() != "cannot create playlist from an empty highlights snapshot" {
+		t.Fatalf("CreatePlaylistWithRecords() error = %v, want empty snapshot error", err)
 	}
 }
 

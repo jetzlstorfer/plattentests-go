@@ -1,6 +1,7 @@
 package crawler
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -25,9 +26,11 @@ const searchUrl = "https://www.plattentests.de/suche.php"
 // query to avoid hammering Plattentests.de when a query matches a lot of
 // reviews. The native search may return hundreds of matches.
 const maxSearchResults = 25
+const crawlRequestTimeout = 30 * time.Second
 
 var releaseDatePattern = regexp.MustCompile(`\b([0-9]{2}\.[0-9]{2}\.[0-9]{4})\b`)
 var releaseDateVoePattern = regexp.MustCompile(`VÖ:\s*([0-9]{2}\.[0-9]{2}\.[0-9]{4})`)
+var plattentestsHTTPClient = &http.Client{Timeout: crawlRequestTimeout}
 
 func newDocumentFromPlattentestsResponse(res *http.Response) (*goquery.Document, error) {
 	decodedReader, err := charset.NewReader(res.Body, res.Header.Get("Content-Type"))
@@ -100,8 +103,22 @@ func GetRecordsOfTheWeek() []Record {
 
 // GetRecordsOfTheWeekSafe returns records and propagates HTTP/parse errors to caller.
 func GetRecordsOfTheWeekSafe() ([]Record, error) {
+	return GetRecordsOfTheWeekSafeContext(context.Background())
+}
+
+// GetRecordsOfTheWeekSafeContext fetches the weekly highlights and honors ctx
+// while requesting the index and individual record pages.
+func GetRecordsOfTheWeekSafeContext(ctx context.Context) ([]Record, error) {
+	return getRecordsOfTheWeekSafe(ctx, plattentestsUrl, baseurl)
+}
+
+func getRecordsOfTheWeekSafe(ctx context.Context, indexURL, recordBaseURL string) ([]Record, error) {
 	// Request the HTML page.
-	res, err := http.Get(plattentestsUrl)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, indexURL, nil)
+	if err != nil {
+		return nil, fmt.Errorf("build highlights request: %w", err)
+	}
+	res, err := plattentestsHTTPClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("request highlights page: %w", err)
 	}
@@ -119,34 +136,61 @@ func GetRecordsOfTheWeekSafe() ([]Record, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse highlights page: %w", err)
 	}
-	var highlights []Record
 	// Find the review items
 	newReviews := doc.Find(".neuerezis li")
+	if newReviews.Length() == 0 {
+		return nil, fmt.Errorf("parse highlights page: no weekly record entries found")
+	}
 
 	var wg sync.WaitGroup
 	wg.Add(newReviews.Length())
+	records := make([]Record, newReviews.Length())
 
 	var firstErr error
 	var mu sync.Mutex
 
 	newReviews.Each(func(i int, s *goquery.Selection) {
-
 		go func(i int, s *goquery.Selection) {
 			defer wg.Done()
 			// For each item found, get the link
-			link, _ := s.Find("a").Attr("href")
-			record, err := getHighlightsByRecordLinkSafe(baseurl + link)
-			mu.Lock()
-			defer mu.Unlock()
-			if err != nil {
+			link, ok := s.Find("a").Attr("href")
+			if !ok || strings.TrimSpace(link) == "" {
+				mu.Lock()
 				if firstErr == nil {
-					firstErr = err
+					firstErr = fmt.Errorf("parse highlights page: entry %d has no record link", i)
+				}
+				mu.Unlock()
+				return
+			}
+			recordURL, err := url.Parse(link)
+			if err != nil {
+				mu.Lock()
+				if firstErr == nil {
+					firstErr = fmt.Errorf("parse record link %q: %w", link, err)
+				}
+				mu.Unlock()
+				return
+			}
+			baseURL, err := url.Parse(recordBaseURL)
+			if err != nil {
+				mu.Lock()
+				if firstErr == nil {
+					firstErr = fmt.Errorf("parse record base URL %q: %w", recordBaseURL, err)
+				}
+				mu.Unlock()
+				return
+			}
+			record, err := getHighlightsByRecordLinkSafeContext(ctx, baseURL.ResolveReference(recordURL).String())
+			if err != nil {
+				mu.Lock()
+				defer mu.Unlock()
+				if firstErr == nil {
+					firstErr = fmt.Errorf("fetch weekly entry %d: %w", i, err)
 				}
 				return
 			}
-			highlights = append(highlights, record)
+			records[i] = record
 		}(i, s)
-
 	})
 
 	wg.Wait()
@@ -154,12 +198,14 @@ func GetRecordsOfTheWeekSafe() ([]Record, error) {
 		return nil, firstErr
 	}
 
-	// sort record collection
-	sort.Slice(highlights[:], func(i, j int) bool {
-		return strings.Compare(highlights[i].Band, highlights[j].Band) <= 0
+	sort.SliceStable(records, func(i, j int) bool {
+		if records[i].Band != records[j].Band {
+			return records[i].Band < records[j].Band
+		}
+		return records[i].Recordname < records[j].Recordname
 	})
 
-	return highlights, nil
+	return records, nil
 }
 
 // PrintRecordsOfTheWeek writes all records of the week as JSON.
@@ -191,7 +237,15 @@ func getHighlightsByRecordLink(recordLink string) Record {
 }
 
 func getHighlightsByRecordLinkSafe(recordLink string) (Record, error) {
-	res, err := http.Get(recordLink)
+	return getHighlightsByRecordLinkSafeContext(context.Background(), recordLink)
+}
+
+func getHighlightsByRecordLinkSafeContext(ctx context.Context, recordLink string) (Record, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, recordLink, nil)
+	if err != nil {
+		return Record{}, fmt.Errorf("build record request %s: %w", recordLink, err)
+	}
+	res, err := plattentestsHTTPClient.Do(req)
 	if err != nil {
 		return Record{}, fmt.Errorf("request record page %s: %w", recordLink, err)
 	}
@@ -214,9 +268,13 @@ func getHighlightsByRecordLinkSafe(recordLink string) (Record, error) {
 	if image != "no image found" {
 		image = baseurl + image
 	}
-	bandname := strings.Split(doc.Find("h1").Text(), " - ")[0]
-	bandname = strings.Trim(bandname, " ")
-	recordname := strings.Split(doc.Find("h1").Text(), " - ")[1]
+	title := strings.TrimSpace(doc.Find("h1").Text())
+	bandname, recordname, ok := strings.Cut(title, " - ")
+	bandname = strings.TrimSpace(bandname)
+	recordname = strings.TrimSpace(recordname)
+	if !ok || bandname == "" || recordname == "" {
+		return Record{}, fmt.Errorf("parse record page %s: malformed review title %q", recordLink, title)
+	}
 	releaseDate := extractReleaseDate(doc.Find("p").Text())
 	releaseYear := ""
 	if releaseDate != "" {

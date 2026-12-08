@@ -12,6 +12,33 @@ permissions:
   contents: read
 
 jobs:
+  web:
+    name: PWA tests and build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Run PWA tests
+        working-directory: web
+        run: npm test
+
+      - name: Build PWA bundles
+        working-directory: web
+        run: npm run build
+
   golangci:
     name: golangci-lint
     runs-on: ubuntu-latest
@@ -31,3 +58,26 @@ jobs:
         with:
           version: latest
           args: ./...
+
+  container-build:
+    name: API and worker container builds
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        dockerfile:
+          - api/Dockerfile
+          - worker/Dockerfile
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build container
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: false

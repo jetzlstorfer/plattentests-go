@@ -1,105 +1,64 @@
-# Plattentests.de - Highlights der Woche
+# Plattentests.de Weekly Highlights
 
-[![Build and deploy to Azure Container Apps](https://github.com/jetzlstorfer/plattentests-go/actions/workflows/deploy-aca.yml/badge.svg)](https://github.com/jetzlstorfer/plattentests-go/actions/workflows/deploy-aca.yml)
+[![PWA and Go checks](https://github.com/jetzlstorfer/plattentests-go/actions/workflows/lint.yml/badge.svg)](https://github.com/jetzlstorfer/plattentests-go/actions/workflows/lint.yml)
 [![CodeQL](https://github.com/jetzlstorfer/plattentests-go/actions/workflows/codeql.yml/badge.svg)](https://github.com/jetzlstorfer/plattentests-go/actions/workflows/codeql.yml)
 [![Dependency Review](https://github.com/jetzlstorfer/plattentests-go/actions/workflows/dependency-review.yml/badge.svg)](https://github.com/jetzlstorfer/plattentests-go/actions/workflows/dependency-review.yml)
 
-
-This project is a Go-based application for crawling and displaying music album reviews from Plattentests.de. It consists of multiple components, including a web crawler, playlist creator, token manager, and a modern web UI for browsing the data. The project is organized into separate directories for each component, with a clear structure for maintainability and scalability.
-
-![Project Structure](./screenshots/screenshot-dark-mode.png)
-
-
-## Requirements
-
-- **Go 1.27.0** or later
-- Environment variables configured in `.env` file (see `env` template)
-
-## Project Layout
-
-```
-plattentests-go/
-├── cmd/                    # Command-line applications
-│   ├── crawler/           # Web crawler for fetching album reviews
-│   │   └── main.go
-│   ├── creator/           # Playlist creation functionality
-│   │   ├── main.go
-│   │   └── sanitize_test.go
-│   └── token/             # Authentication token management
-│       └── main.go
-├── internal/              # Private application code
-│   └── auth/             # Authentication logic
-│       └── auth.go
-├── webui/                # Web frontend
-│   ├── main.go           # Web server
-│   ├── Dockerfile        # Container image for web UI
-│   ├── assets/           # Static web assets
-│   │   └── css/          # Stylesheets
-│   │       ├── modern.css
-│   │       └── style.css
-│   └── templates/        # HTML templates
-│       ├── createPlaylist.tmpl
-│       ├── playlist.tmpl
-│       ├── records.tmpl
-│       ├── search.tmpl
-│       └── utils.tmpl
-├── go.mod                # Go module definition
-├── Makefile             # Build automation
-├── LICENSE              # Project license
-└── env                  # Environment configuration template
-```
+This Go application crawls weekly album highlights from Plattentests.de, finds
+their highlighted tracks on Spotify, and builds playlists. The phone-first PWA
+renders the last validated weekly snapshot from IndexedDB immediately, including
+offline. An independent API and queue-triggered worker handle playlist requests;
+the static UI does not depend on a running Go container to open.
 
 ## Components
 
-- **Crawler** (`cmd/crawler`): Fetches album reviews and data from Plattentests.de
-- **Creator** (`cmd/creator`): Creates playlists based on crawled data with sanitization features
-- **Token Manager** (`cmd/token`): Handles authentication tokens for external services
-- **Web UI** (`webui`): Modern web interface for browsing and interacting with album data
-- **Auth** (`internal/auth`): Internal authentication and authorization logic
+```text
+cmd/crawler/       Plattentests scraper and shared Record/Track types
+cmd/creator/       Spotify search, matching, and playlist updates
+cmd/api/           JSON API for snapshots, archive search, and playlist runs
+cmd/worker/        Scheduled ingestion and queue-driven playlist processing
+cmd/token/         Initial Spotify token CLI
+internal/auth/     Spotify OAuth and existing private token persistence
+internal/snapshot/ Versioned snapshot schema and validation
+internal/store/    Azure Blob/Queue adapters and snapshot publication
+web/               Static PWA, service worker, IndexedDB, MSAL sign-in
+webui/             Legacy server retained for rollback during cut-over
+```
 
+## Local development
 
+Requirements: Go 1.27+, Node.js 22+, and `.env` copied from `env.sample`.
 
-## Authentication
+```bash
+go test ./...
+make lint
+make web-install
+make web-test
+make web-build
+make run-api
+make run-worker-ingest
+make run-worker-playlist
+make token
+```
 
-The `/createPlaylist` endpoint is protected by **Azure AD Easy Auth** (Azure Container Apps
-built-in authentication). The Azure platform validates the session before the request reaches the
-container and injects the signed-in user's identity via the `X-MS-CLIENT-PRINCIPAL-NAME` header.
-Requests without that header are rejected with HTTP 401.
+`make run-api` and worker commands need Azure/Spotify configuration from `.env`.
+The PWA build places deployable static files in `web/dist/`; its browser config
+is generated from `PWA_*` environment variables. Do not commit `.env`, Spotify
+credentials, Azure keys, or OAuth tokens.
 
-See **[`docs/easy-auth-setup.md`](docs/easy-auth-setup.md)** for the full guide, including which manual steps are required (App Registration creation, GitHub secrets, etc.).
+The devcontainer uses Go 1.27 and includes the Azure CLI and GitHub CLI. To use
+it, open the repository in VS Code and choose **Dev Containers: Reopen in
+Container**. Container CLI sign-ins are not carried across rebuilds; use
+`gh auth login` and `az login --use-device-code` when needed.
 
+## Authentication and deployment
 
+Playlist creation is available only online, after MSAL sign-in and an API bearer
+token validated by Azure Container Apps Easy Auth. The API additionally checks
+the authenticated principal against `PLAYLIST_ALLOWED_USERS`. Spotify secrets
+and tokens remain worker-side.
 
-# Usage
-
-💡 For your own convenience, make use of Codespaces or run it locally as devcontainer.
-
-For Podman, start your Podman machine and set VS Code's **Dev Containers: Docker Path**
-(`dev.containers.dockerPath`) to `podman`. Then run **Dev Containers: Rebuild and
-Reopen in Container**.
-
-The devcontainer does not bind-mount host credential files, so startup works on
-Windows without a `HOME` environment variable or existing CLI credential files.
-If needed, sign in inside the container with `gh auth login` and
-`az login --use-device-code`. These CLI sign-ins must be repeated after a container
-rebuild.
-
-There is a `Makefile` with multiple targets to be used. 
-
-- To create a token and store it in Azure:
-    ```
-    make token
-    ```
-
-- To run the project locally as Go binary:
-    ```
-    make run
-    ```
-
-- To run the web-frontend of the project (located in `./webui`):
-    ```
-    make run
-    ```
-
-
-
+See [architecture](docs/architecture.md), [deployment and provisioning](docs/deployment.md),
+and [Easy Auth setup](docs/easy-auth-setup.md). `infra/main.bicep` provisions the
+Azure resources; the deploy workflows only roll code onto them. DNS is not
+changed by CI.
