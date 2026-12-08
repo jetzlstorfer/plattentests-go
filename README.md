@@ -46,6 +46,11 @@ The PWA build places deployable static files in `web/dist/`; its browser config
 is generated from `PWA_*` environment variables. Do not commit `.env`, Spotify
 credentials, Azure keys, or OAuth tokens.
 
+The devcontainer uses Go 1.27 and includes the Azure CLI and GitHub CLI. To use
+it, open the repository in VS Code and choose **Dev Containers: Reopen in
+Container**. Container CLI sign-ins are not carried across rebuilds; use
+`gh auth login` and `az login --use-device-code` when needed.
+
 ## Authentication and deployment
 
 Playlist creation is available only online, after MSAL sign-in and an API bearer
