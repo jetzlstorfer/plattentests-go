@@ -1,61 +1,77 @@
 # Agent Instructions
 
-## Project Summary
+## Project summary
 
-This Go 1.27 application crawls weekly highlights from [Plattentests.de](https://www.plattentests.de), finds the highlighted tracks on Spotify, and builds playlists. A Gin web UI displays current records and search results and can trigger playlist creation.
+This Go 1.27 application crawls weekly highlights from Plattentests.de, matches
+highlighted tracks on Spotify, and builds playlists. The phone-first PWA serves a
+static shell and local snapshot; playlist processing is independent of the UI.
 
-## Repository Layout
+## Repository layout
 
 ```text
 cmd/crawler/       Plattentests scraper and shared Record/Track types
-cmd/creator/       Spotify matching and playlist creation
-cmd/token/         Standalone CLI for generating and storing the Spotify token
-internal/auth/     Spotify OAuth2 and Azure Blob token persistence
-webui/             Gin server, templates, and static assets
-docs/              Operational documentation, including Easy Auth setup
-.github/workflows/ CI, security scanning, image build, and ACA deployment
+cmd/creator/       Spotify search, matching, and playlist creation
+cmd/api/           Stateless Gin JSON API
+cmd/worker/        Scheduled ingestion and queue-driven playlist jobs
+cmd/token/         Initial Spotify token CLI
+internal/auth/     Spotify OAuth and existing private token persistence
+internal/snapshot/ Versioned snapshot models and validation
+internal/store/    Blob/Queue adapters and snapshot publisher
+web/               Static PWA, IndexedDB, service worker, and build
+webui/             Legacy app kept for rollback during infrastructure cut-over
 ```
 
-`webui/main.go` is the web executable. `cmd/token/main.go` is a separate CLI executable. The crawler and creator directories are library packages despite living under `cmd/`.
-
-## Build and Test
+## Build and test
 
 ```bash
-go test ./...                         # all tests
-go test ./cmd/creator/...             # one package
+go test ./...
 go test ./cmd/creator/... -run TestSanitizeTrackname
-cd webui && go build ./...            # build the web executable
-make run                              # run on :8081; requires .env
-make token                            # generate and upload a Spotify token
-make lint                             # requires golangci-lint
-make docker-web-build                 # build the production image
-make docker-web-run                   # run the image on :8081
+make lint
+make web-install
+make web-test
+make web-build
+make run-api
+make run-worker-ingest
+make run-worker-playlist
+make token
 ```
 
-Run `gofmt` on changed Go files and prefer the narrowest relevant test before running `go test ./...`.
+Run `gofmt` on Go changes. Start with the narrowest relevant tests, then run
+`go test ./...` for cross-package changes. `web-build` writes deployable files
+to ignored `web/dist/`.
 
-## Configuration
+## Data flow and invariants
 
-Copy `env.sample` to `.env`. The Makefile includes `.env` and exports its values. Required runtime variables are declared with `envconfig` in the package that consumes them:
+- The PWA renders IndexedDB data before network sync. The service worker caches
+  shell assets only; never cache API responses or private data.
+- Snapshot payloads are validated and published as immutable revisioned blobs;
+  update `snapshots/current.json` with ETag compare-and-swap only after the data
+  blob is written.
+- Plattentests responses are ISO-8859-1. Decode with
+  `newDocumentFromPlattentestsResponse`; never parse the response body as UTF-8.
+- Use `GetRecordsOfTheWeekSafe()` or its context-aware variant when errors can
+  be surfaced. Do not publish empty or malformed crawls.
+- Preserve deterministic ordering around concurrent fetches; crawler and creator
+  fan-out use goroutines and `sync.WaitGroup`.
+- Sanitize artist and track names separately before Spotify searches. Candidate
+  tracks must match both artist and title; preserve `MISS` logging and not-found
+  run summaries.
+- Playlist work is submitted with a stable idempotency key and processed from
+  Storage Queue. Use ETag conditions when claiming queued runs so duplicate
+  deliveries cannot run Spotify concurrently.
+- Easy Auth must validate bearer tokens on the API container. The API trusts
+  platform-injected `X-MS-CLIENT-PRINCIPAL-NAME` for the owner allow-list; never
+  expose the API without Easy Auth.
+- Keep Spotify credentials and the existing token blob private and worker-side.
+  Never commit `.env`, tokens, client secrets, or Azure keys.
 
-- `SPOTIFY_ID`, `SPOTIFY_SECRET`
-- `PLAYLIST_ID` and `PLAYLIST_ID_PROD`
-- `AZ_ACCOUNT`, `AZ_KEY`, `AZ_CONTAINER`
-- `TOKEN_FILE`
+## Configuration and delivery
 
-Do not commit `.env`, Spotify credentials, Azure keys, or OAuth tokens. Active web and creator paths read `PLAYLIST_ID_PROD`; the unused `PROD_PLAYLIST_ID` field in the creator config is legacy code and should not be treated as the runtime contract.
+Copy `env.sample` to `.env`; Make includes and exports it. Keep runtime settings
+in the consuming package's envconfig struct. `PWA_*` settings are public browser
+configuration and must not contain credentials.
 
-## Important Conventions
-
-- Plattentests responses are ISO-8859-1. Decode them through `newDocumentFromPlattentestsResponse`/`charset.NewReader`; do not parse the raw response body as UTF-8.
-- Prefer `crawler.GetRecordsOfTheWeekSafe()` in code that can report errors. `GetRecordsOfTheWeek()` is the compatibility wrapper that discards errors.
-- Sanitize search terms with `sanitizeTrackname()`. Compare Spotify candidates with `titlesMatch()`/`artistsMatch()` (built on `normalizeForComparison()`); `searchSong()` in `cmd/creator/search.go` must only accept candidates matching both artist and title. Its album fallback reads all tracklist pages before caching; playlist creation logs a `MISS` line with the reason and queries for each unmatched track.
-- Preserve the existing concurrent crawler and creator patterns: bounded work is coordinated with `sync.WaitGroup`, and result ordering matters.
-- Tests use table-driven `t.Run` cases. Crawler HTTP tests use `httptest.NewServer`; web handlers are tested with `httptest` and dependency seams in `webui/main_test.go`.
-- Templates are parsed explicitly with `template.ParseFiles`. When adding a page, update the parse list and route together. Static files are served from `webui/assets/`.
-
-## Web Authentication and Deployment
-
-The playlist creation flow is protected in production by Azure Container Apps Easy Auth. Azure injects `X-MS-CLIENT-PRINCIPAL-NAME`; the application redirects missing production identities to `/.auth/login/aad`. Local requests are allowed without the header. Keep application behavior and `docs/easy-auth-setup.md` aligned.
-
-`webui/Dockerfile` builds the production image. GitHub Actions runs lint, CodeQL, and dependency review; `deploy-aca.yml` builds and pushes the image, updates the Azure Container App, and configures Easy Auth. Do not edit generated deployment state or add credentials to workflow files.
+`.github/workflows/lint.yml` runs Go lint and PWA tests/build. The PWA and backend
+deployment workflows update existing Azure resources; provisioning, identity
+roles, custom domains, and first successful jobs are documented in
+`docs/deployment.md`. The old `webui` deployment is manual-only until cut-over.

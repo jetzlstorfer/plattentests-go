@@ -18,8 +18,6 @@ import (
 	"golang.org/x/text/runes"
 	"golang.org/x/text/transform"
 	"golang.org/x/text/unicode/norm"
-
-	"github.com/kelseyhightower/envconfig"
 )
 
 // MaxSearchResults is the number of search results logged per query
@@ -30,18 +28,6 @@ const MaxRecordsOfTheWeek = 25
 
 // MaxConcurrentSpotifySearches limits concurrent Spotify track lookups during playlist creation.
 const MaxConcurrentSpotifySearches = 6
-
-var (
-	config struct {
-		TargetPlaylist  string `envconfig:"PLAYLIST_ID" required:"true"`
-		ProdPlaylist    string `envconfig:"PROD_PLAYLIST_ID"`
-		LogFile         string `envConfig:"LOG_FILE" required:"false"`
-		TokenFile       string `envconfig:"TOKEN_FILE" required:"true"`
-		AzAccountName   string `envconfig:"AZ_ACCOUNT" required:"true"`
-		AzAccountKey    string `envconfig:"AZ_KEY" required:"true"`
-		AzContainerName string `envconfig:"AZ_CONTAINER" required:"true"`
-	}
-)
 
 // Result contains playlist creation output records and unmatched tracks.
 type Result struct {
@@ -57,33 +43,33 @@ type Result struct {
 	AlreadyInProdTracks     int
 }
 
-var playlistID spotify.ID
-
 // CreatePlaylist builds the target Spotify playlist from Plattentests highlights.
 func CreatePlaylist(pid string) (Result, error) {
-	err := envconfig.Process("", &config)
-	if err != nil {
-		return Result{}, fmt.Errorf("load creator config: %w", err)
-	}
-
 	if pid == "" {
-		playlistID = spotify.ID(os.Getenv("PLAYLIST_ID"))
-
-	} else {
-		playlistID = spotify.ID(pid)
+		pid = os.Getenv("PLAYLIST_ID")
 	}
-
-	slog.Info("starting playlist creation")
-
-	if playlistID == "" || os.Getenv("SPOTIFY_ID") == "" || os.Getenv("SPOTIFY_SECRET") == "" {
-		return Result{}, fmt.Errorf("PLAYLIST_ID, SPOTIFY_ID, or SPOTIFY_SECRET missing")
-	}
-
 	slog.Info("fetching records of the week")
 	highlights, err := crawler.GetRecordsOfTheWeekSafe()
 	if err != nil {
 		return Result{}, fmt.Errorf("get records of the week: %w", err)
 	}
+	return CreatePlaylistWithRecords(context.Background(), pid, highlights)
+}
+
+// CreatePlaylistWithRecords builds the target playlist from supplied records.
+// The worker uses this entry point with its already-ingested snapshot, avoiding
+// a frontend dependency and a second crawl during playlist creation.
+func CreatePlaylistWithRecords(ctx context.Context, pid string, highlights []crawler.Record) (Result, error) {
+	playlistID := spotify.ID(strings.TrimSpace(pid))
+	if len(highlights) == 0 {
+		return Result{}, fmt.Errorf("cannot create playlist from an empty highlights snapshot")
+	}
+	if playlistID == "" || os.Getenv("SPOTIFY_ID") == "" || os.Getenv("SPOTIFY_SECRET") == "" {
+		return Result{}, fmt.Errorf("PLAYLIST_ID, SPOTIFY_ID, or SPOTIFY_SECRET missing")
+	}
+
+	slog.InfoContext(ctx, "starting playlist creation", "playlist_id", playlistID)
+	highlights = cloneRecords(highlights)
 
 	// only use the first records up to MAX_RECORDS_OF_THE_WEEK
 	// this is mainly for debugging purposes
@@ -98,8 +84,6 @@ func CreatePlaylist(pid string) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("spotify login failed: %w", err)
 	}
-	ctx := context.Background()
-
 	slog.Info("emptying playlist", "playlist_id", playlistID)
 	err = client.ReplacePlaylistTracks(ctx, playlistID)
 	if err != nil {
@@ -213,7 +197,7 @@ func CreatePlaylist(pid string) (Result, error) {
 
 	// now add tracks to playlist
 	slog.Info("adding tracks to playlist", "track_count", len(noDuplicateTracks))
-	if err := addTracks(client, noDuplicateTracks...); err != nil {
+	if err := addTracks(ctx, client, playlistID, noDuplicateTracks...); err != nil {
 		return Result{}, err
 	}
 
@@ -245,7 +229,7 @@ func CreatePlaylist(pid string) (Result, error) {
 
 	prodPlaylistID := strings.TrimSpace(os.Getenv("PLAYLIST_ID_PROD"))
 	if prodPlaylistID != "" && spotify.ID(prodPlaylistID) != playlistID {
-		prodTrackIDs, prodErr := getPlaylistTrackIDs(client, spotify.ID(prodPlaylistID))
+		prodTrackIDs, prodErr := getPlaylistTrackIDs(ctx, client, spotify.ID(prodPlaylistID))
 		if prodErr != nil {
 			slog.Warn("could not compare against production playlist",
 				"playlist_id", prodPlaylistID,
@@ -260,6 +244,15 @@ func CreatePlaylist(pid string) (Result, error) {
 	}
 
 	return result, nil
+}
+
+func cloneRecords(records []crawler.Record) []crawler.Record {
+	cloned := make([]crawler.Record, len(records))
+	copy(cloned, records)
+	for i := range records {
+		cloned[i].Tracks = append([]crawler.Track(nil), records[i].Tracks...)
+	}
+	return cloned
 }
 
 func orderRecordsForPlaylist(records []crawler.Record, recordOfTheWeek string) []crawler.Record {
@@ -290,13 +283,12 @@ func orderRecordsForPlaylist(records []crawler.Record, recordOfTheWeek string) [
 	return ordered
 }
 
-// adds tracks to global playlist ID
-func addTracks(client spotify.Client, trackids ...spotify.ID) error {
+func addTracks(ctx context.Context, client spotify.Client, playlistID spotify.ID, trackids ...spotify.ID) error {
 	if len(trackids) == 0 {
 		slog.Info("no tracks to add")
 		return nil
 	}
-	_, err := client.AddTracksToPlaylist(context.Background(), playlistID, trackids...)
+	_, err := client.AddTracksToPlaylist(ctx, playlistID, trackids...)
 	if err != nil {
 		return fmt.Errorf("could not add tracks to playlist: %w", err)
 	}
@@ -304,9 +296,9 @@ func addTracks(client spotify.Client, trackids ...spotify.ID) error {
 
 }
 
-func getPlaylistTrackIDs(client spotify.Client, id spotify.ID) (map[spotify.ID]struct{}, error) {
+func getPlaylistTrackIDs(ctx context.Context, client spotify.Client, id spotify.ID) (map[spotify.ID]struct{}, error) {
 	trackIDs := make(map[spotify.ID]struct{})
-	page, err := client.GetPlaylistItems(context.Background(), id, spotify.Limit(100))
+	page, err := client.GetPlaylistItems(ctx, id, spotify.Limit(100))
 	if err != nil {
 		return nil, fmt.Errorf("get playlist items for %s: %w", id, err)
 	}
@@ -320,7 +312,7 @@ func getPlaylistTrackIDs(client spotify.Client, id spotify.ID) (map[spotify.ID]s
 			trackIDs[track.ID] = struct{}{}
 		}
 
-		if err := client.NextPage(context.Background(), page); err != nil {
+		if err := client.NextPage(ctx, page); err != nil {
 			if errors.Is(err, spotify.ErrNoMorePages) {
 				break
 			}
@@ -338,10 +330,6 @@ func getPlaylistTrackIDs(client spotify.Client, id spotify.ID) (map[spotify.ID]s
 func MarkFoundTracks(records []crawler.Record) error {
 	if len(records) == 0 {
 		return nil
-	}
-
-	if err := envconfig.Process("", &config); err != nil {
-		return fmt.Errorf("load creator config: %w", err)
 	}
 
 	client, err := myauth.VerifyLogin()

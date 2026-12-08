@@ -1,6 +1,7 @@
 package crawler
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -337,6 +338,77 @@ func TestGetHighlightsByRecordLink_PrefersVoeReleaseDate(t *testing.T) {
 	}
 	if rec.ReleaseYear != "2026" {
 		t.Errorf("ReleaseYear = %q, want %q", rec.ReleaseYear, "2026")
+	}
+}
+
+func TestGetRecordsOfTheWeekSafeRejectsEmptyHighlights(t *testing.T) {
+	server := startMockServer(t, "<html><body><ul></ul></body></html>")
+	defer server.Close()
+
+	records, err := getRecordsOfTheWeekSafe(context.Background(), server.URL, server.URL+"/")
+	if err == nil {
+		t.Fatal("expected an error when the weekly highlights list is empty")
+	}
+	if records != nil {
+		t.Fatalf("records = %v, want nil", records)
+	}
+}
+
+func TestGetRecordsOfTheWeekSafeRejectsMalformedRecordTitle(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if r.URL.Path == "/index" {
+			_, _ = fmt.Fprint(w, `<ul class="neuerezis"><li><a href="/record">Review</a></li></ul>`)
+			return
+		}
+		_, _ = fmt.Fprint(w, "<html><body><h1>Title without separator</h1></body></html>")
+	}))
+	defer server.Close()
+
+	records, err := getRecordsOfTheWeekSafe(context.Background(), server.URL+"/index", server.URL+"/")
+	if err == nil || !strings.Contains(err.Error(), "malformed review title") {
+		t.Fatalf("error = %v, want malformed review title error", err)
+	}
+	if records != nil {
+		t.Fatalf("records = %v, want nil", records)
+	}
+}
+
+func TestGetRecordsOfTheWeekSafeSortsDeterministically(t *testing.T) {
+	recordsByPath := map[string]string{
+		"/zulu":    mockRecordHTML("Zulu", "Album", "", "7/10", "", nil, "", ""),
+		"/alpha-z": mockRecordHTML("Alpha", "Album Z", "", "7/10", "", nil, "", ""),
+		"/alpha-a": mockRecordHTML("Alpha", "Album A", "", "7/10", "", nil, "", ""),
+		"/beta":    mockRecordHTML("Beta", "Album", "", "7/10", "", nil, "", ""),
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if r.URL.Path == "/index" {
+			_, _ = fmt.Fprint(w, `<ul class="neuerezis">
+				<li><a href="/zulu">Zulu</a></li>
+				<li><a href="/alpha-z">Alpha Z</a></li>
+				<li><a href="/beta">Beta</a></li>
+				<li><a href="/alpha-a">Alpha A</a></li>
+			</ul>`)
+			return
+		}
+		_, _ = fmt.Fprint(w, recordsByPath[r.URL.Path])
+	}))
+	defer server.Close()
+
+	records, err := getRecordsOfTheWeekSafe(context.Background(), server.URL+"/index", server.URL+"/")
+	if err != nil {
+		t.Fatalf("getRecordsOfTheWeekSafe() error = %v", err)
+	}
+	want := []string{"Alpha - Album A", "Alpha - Album Z", "Beta - Album", "Zulu - Album"}
+	if len(records) != len(want) {
+		t.Fatalf("len(records) = %d, want %d", len(records), len(want))
+	}
+	for i, record := range records {
+		got := record.Band + " - " + record.Recordname
+		if got != want[i] {
+			t.Errorf("records[%d] = %q, want %q", i, got, want[i])
+		}
 	}
 }
 
