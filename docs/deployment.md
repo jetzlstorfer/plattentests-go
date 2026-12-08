@@ -1,140 +1,137 @@
 # Deployment and provisioning
 
-The deployment workflows update existing Azure resources; they do not create an
-Azure subscription, Static Web App, Container Apps environment, identity,
-storage account, queue, App Registration, custom domain, or role assignments.
-Provision those resources and configure GitHub before enabling the workflows.
-No Azure deployment or DNS change is performed by this repository change.
+`infra/main.bicep` provisions the PWA backend into an existing Container Apps
+environment and storage account. The GitHub deployment workflows only roll new
+code onto those resources; they never create Azure resources, role
+assignments, App Registrations, or DNS records.
 
-## Required resources
+## Cost-efficient layout
 
-1. **Azure Static Web App (Free)** for the `web/` PWA. Configure its custom
-   domain and HTTPS certificate.
-2. **Container Apps API** named `plattentests-api` (or set the workflow variable)
-   with ingress enabled, port `8080`, Easy Auth configured, and a managed identity.
-3. **Two Container Apps Jobs** using the worker image:
-   - `plattentests-ingest`: scheduled every six hours, environment
-     `WORKER_TASK=ingest`.
-   - `plattentests-playlist`: event-driven on the `playlist-runs` Storage Queue,
-     one message per execution, environment `WORKER_TASK=playlist`.
-4. **Storage account** with separate `snapshots` and `runs` Blob containers and
-   a `playlist-runs` Queue. Keep the existing Spotify token container private.
-5. **Single-tenant Entra application registrations** for the PWA SPA and the API.
-   Expose an API scope such as `api://<api-app-id>/playlist.create`; register
-   the PWA custom-domain redirect URI as a SPA redirect URI. Configure the API's
-   allowed audience to match the exposed API scope's audience.
+| Component | Resource | Cost notes |
+| --- | --- | --- |
+| PWA | Static Web Apps **Free** (`swa-plattentests`) | Free tier; global static hosting and HTTPS. |
+| API | Container App `plattentests-api`, 0.25 vCPU, scale 0-1 | Scales to zero; the PWA never waits for it to render. |
+| Ingest | Scheduled job `plattentests-ingest` (every six hours) | Runs for seconds; within the Container Apps free grant. |
+| Playlist | Queue-triggered job `plattentests-playlist` | Starts only when a run is queued. |
+| Data | `snapshots` (anonymous blob read), `runs` (private), queue `playlist-runs` | Existing storage account. |
+| Images | Public Docker Hub `jetzlstorfer/plattentests-{api,worker}` | No registry charge. |
 
-Configure the API's CORS origin to the exact PWA origin (scheme and host, no
-trailing slash). Easy Auth must allow the public GET routes and CORS `OPTIONS`
-preflight while validating a supplied bearer token. The API itself rejects
-playlist writes without the platform-injected principal and checks the owner
-allow-list. Do not rely on the allow-list alone if Easy Auth is disabled.
+Each component gets its own user-assigned managed identity with
+least-privilege data roles:
 
-## Identity and application settings
-
-Assign managed identities and least-privilege data roles:
-
-| Component | Required access |
+| Identity | Access |
 | --- | --- |
-| API | Blob Data Reader on `snapshots` and `runs`; Queue Data Message Sender on `playlist-runs` |
-| Ingest job | Blob Data Contributor on `snapshots` |
-| Playlist job | Blob Data Contributor on `snapshots` and `runs`; Queue Data Message Processor on `playlist-runs` |
+| `id-plattentests-api` | Blob Data Reader on `snapshots`; Blob Data Contributor on `runs` (it saves the queued run); Queue Data Message Sender on `playlist-runs` |
+| `id-plattentests-ingest` | Blob Data Contributor on `snapshots` |
+| `id-plattentests-playlist` | Blob Data Contributor on `snapshots` and `runs`; Queue Data Message Processor and Queue Data Reader (KEDA scaler) on `playlist-runs` |
 
-Set these variables on the API Container App:
+## One-time prerequisites
 
-```text
-AZ_ACCOUNT=<storage-account-name>
-SNAPSHOT_CONTAINER=snapshots
-RUNS_CONTAINER=runs
-PLAYLIST_QUEUE=playlist-runs
-PLAYLIST_ALLOWED_USERS=<owner UPN(s), comma-separated>
-PWA_ORIGIN=https://<PWA custom host>
-PORT=8080
+These are not created by the template:
+
+1. The Container Apps environment and storage account referenced by the
+   `environmentName` and `storageAccountName` parameters. The storage account
+   must allow anonymous blob access if the PWA reads snapshots directly.
+2. The `plattentests-api` and `plattentests-pwa` Entra applications described
+   in [Easy Auth setup](easy-auth-setup.md).
+3. A Spotify token in the private token container (`make token`). The playlist
+   job reads it with the storage account key, which the template copies into a
+   Container Apps secret.
+
+## Provision or update infrastructure
+
+Create a parameters file outside the repository (it contains the Spotify client
+secret) and deploy:
+
+```bash
+az deployment group create \
+  --resource-group aca-plattentests \
+  --name plattentests-pwa-backend \
+  --template-file infra/main.bicep \
+  --parameters @/path/outside/repo/params.json
 ```
 
-Set these variables on the ingest job:
+| Parameter | Value |
+| --- | --- |
+| `apiImage`, `workerImage` | Current image tags; a redeploy resets the images to these values |
+| `apiClientId` | Client ID of the `plattentests-api` application |
+| `pwaOrigins` | JSON array of exact PWA origins without trailing slash, for example the custom domain and the default `*.azurestaticapps.net` host |
+| `playlistAllowedUsers` | Comma-separated Entra object IDs (preferred) or principal names allowed to create playlists |
+| `playlistIdTest`, `playlistIdProd` | Spotify playlist IDs (`PLAYLIST_ID`, `PLAYLIST_ID_PROD`) |
+| `spotifyClientId`, `spotifyClientSecret` | Spotify app credentials (`SPOTIFY_ID`, `SPOTIFY_SECRET`) |
+| `tokenContainer`, `tokenFile` | Private token blob location (`AZ_CONTAINER`, `TOKEN_FILE`) |
+| `registryServer` | Optional private registry pulled with the managed identities; leave empty for Docker Hub |
+| `customDomain` | Optional PWA custom domain; set only after its CNAME exists |
 
-```text
-WORKER_TASK=ingest
-AZ_ACCOUNT=<storage-account-name>
-SNAPSHOT_CONTAINER=snapshots
+Find your object ID with `az ad signed-in-user show --query id -o tsv`.
+Object IDs are immutable and match Easy Auth's `X-MS-CLIENT-PRINCIPAL-ID`
+header; principal names differ by account type (for example Microsoft
+account guests).
+
+The outputs `apiBaseUrl`, `staticWebAppHost`, and `snapshotBaseUrl` feed the
+PWA build variables below. Run the ingest job once after provisioning so the
+PWA has data immediately:
+
+```bash
+az containerapp job start -g aca-plattentests -n plattentests-ingest
+curl https://<storage-account>.blob.core.windows.net/snapshots/current.json
 ```
 
-The playlist job additionally needs:
+## GitHub configuration
 
-```text
-WORKER_TASK=playlist
-RUNS_CONTAINER=runs
-PLAYLIST_QUEUE=playlist-runs
-PLAYLIST_ID=<test playlist id>
-PLAYLIST_ID_PROD=<production playlist id>
-SPOTIFY_ID=<Spotify client id>
-SPOTIFY_SECRET=<Spotify client secret>
-AZ_CONTAINER=<private token container>
-AZ_KEY=<existing token-storage key>
-TOKEN_FILE=token.txt
-```
-
-Keep Spotify secrets and `AZ_KEY` in Container Apps secrets, not in GitHub
-variables, source files, or PWA config. The existing token storage still uses
-the account key; migrating that legacy path to managed identity is not part of
-this change.
-
-Set the PWA build variables in GitHub repository **Variables**:
+Repository **Variables** for the PWA build (public values only):
 
 | Variable | Value |
 | --- | --- |
-| `PWA_API_BASE_URL` | `https://<API custom host>` |
-| `PWA_CLIENT_ID` | PWA SPA application client ID |
+| `PWA_API_BASE_URL` | `apiBaseUrl` output |
+| `PWA_SNAPSHOT_BASE_URL` | `snapshotBaseUrl` output; leave empty to read snapshots through the API |
+| `PWA_CLIENT_ID` | `plattentests-pwa` client ID |
 | `PWA_AUTHORITY` | `https://login.microsoftonline.com/<tenant-id>` |
-| `PWA_API_SCOPE` | Exposed API scope, for example `api://<api-app-id>/playlist.create` |
-| `PWA_REDIRECT_URI` | Optional; defaults to the PWA origin |
-| `PWA_SNAPSHOT_BASE_URL` | Optional anonymous Blob container URL; leave empty to use API snapshot routes |
+| `PWA_API_SCOPE` | `api://<api-client-id>/playlist.create` |
+| `PWA_REDIRECT_URI` | Optional; defaults to the current PWA origin |
 
-The build embeds only public client configuration (client ID, authority, API
-scope, and endpoint URLs). It does not embed credentials or tokens.
+Repository **Secrets**:
 
-## GitHub Actions
+| Secret | Purpose |
+| --- | --- |
+| `AZURE_STATIC_WEB_APPS_API_TOKEN` | `az staticwebapp secrets list -n swa-plattentests --query properties.apiKey -o tsv` |
+| `PLATTENTESTS_REGISTRY_USERNAME`, `PLATTENTESTS_REGISTRY_PASSWORD` | Docker Hub push credentials |
+| `PLATTENTESTS_AZURE_CLIENT_ID`, `PLATTENTESTS_AZURE_TENANT_ID`, `PLATTENTESTS_AZURE_SUBSCRIPTION_ID` | OIDC identity with Contributor on the resource group, federated for `refs/heads/main` |
 
-Required repository **Secrets**:
+Optional variables override `AZURE_RESOURCE_GROUP` (default
+`aca-plattentests`), `PLATTENTESTS_API_APP_NAME`,
+`PLATTENTESTS_PLAYLIST_JOB_NAME`, and `PLATTENTESTS_INGEST_JOB_NAME`.
 
-- `AZURE_STATIC_WEB_APPS_API_TOKEN`
-- `PLATTENTESTS_REGISTRY_USERNAME`
-- `PLATTENTESTS_REGISTRY_PASSWORD`
-- `PLATTENTESTS_AZURE_CLIENT_ID`
-- `PLATTENTESTS_AZURE_TENANT_ID`
-- `PLATTENTESTS_AZURE_SUBSCRIPTION_ID`
+## Workflows
 
-The Azure deployment identity needs permission to update the existing API
-Container App and the two Container Apps Jobs, plus permission to push the two
-images to Docker Hub. Add repository **Variables** to override
-`AZURE_RESOURCE_GROUP` (default `aca-plattentests`),
-`PLATTENTESTS_API_APP_NAME` (default `plattentests-api`),
-`PLATTENTESTS_PLAYLIST_JOB_NAME` (default `plattentests-playlist`), and
-`PLATTENTESTS_INGEST_JOB_NAME` (default `plattentests-ingest`) if needed.
-
-- `deploy-pwa.yml` builds `web/` and deploys to Static Web Apps when manually
-  run from `main`. It fails early when required PWA variables are missing.
-- `deploy-backend.yml` builds and pushes the API and worker images, then updates
-  the existing Container App and Jobs when manually run from `main`.
+- `deploy-pwa.yml` builds `web/` and deploys it to Static Web Apps when run
+  manually from `main`. It fails early when a required PWA variable is missing.
+- `deploy-backend.yml` pushes the API and worker images to Docker Hub, checks
+  that both can be pulled anonymously, and then updates the API and both jobs.
+  Docker Hub creates a repository on first push; if your account defaults to
+  private repositories, make both public and rerun the workflow. Container Apps
+  pulls them without registry credentials.
 - `lint.yml` runs Go lint plus the PWA Node tests and bundle build.
-- `deploy-aca.yml` is now manual/PR-only and retained for legacy rollback; it no
-  longer deploys the old web image automatically on `main`. The new deployment
-  workflows are manual to avoid changing Azure resources merely because a PR is
-  merged; run them only after the documented resources/settings exist.
+- `deploy-aca.yml` deploys the legacy `webui` image and is manual-only.
 
-The legacy Container App can remain online while the new resources are
-provisioned and tested. After validating scheduled ingest, PWA sign-in, API
-authorization, and one test playlist run, switch the custom domain to Static Web
-Apps and then retire the legacy web deployment. Set `PWA_ORIGIN`,
-`PWA_API_BASE_URL`, the Entra redirect URI, CORS origin, and domain routing to
-the actual chosen hosts; this repo intentionally does not guess those names.
+## Custom domain
+
+1. Point a DNS-only (not proxied) `CNAME` for the PWA host at the
+   `staticWebAppHost` output.
+2. Remove the hostname from the legacy Container App if it is still bound
+   there.
+3. Add it to Static Web Apps, either with the `customDomain` parameter or
+   `az staticwebapp hostname set -n swa-plattentests --hostname <host>`.
+4. Ensure the origin is in `pwaOrigins` and registered as a SPA redirect URI
+   (`https://<host>`, no trailing slash) on the `plattentests-pwa` application.
 
 ## Snapshot Blob access
 
-The PWA can read snapshots through the API by leaving
-`PWA_SNAPSHOT_BASE_URL` empty. If anonymous Blob reads are permitted and direct
-delivery is desired, enable public blob access only for the `snapshots`
-container and configure Blob CORS for the PWA origin (`GET`, `OPTIONS`, expose
-`ETag`). Never make the `runs` or Spotify token containers public. If tenant
-policy blocks anonymous Blob access, the API route is the supported fallback.
+With `PWA_SNAPSHOT_BASE_URL` set, the PWA reads `current.json` and the
+immutable revision blobs anonymously, so it never waits for the API to scale
+up. Blob CORS allows only `pwaOrigins`, and only the `snapshots` container is
+public; `runs` and the token container stay private. Anonymous responses use an
+old storage service version with unquoted ETags, so the PWA verifies revisions
+by the pointer's revision rather than by comparing ETags. If tenant policy
+blocks anonymous Blob access, leave `PWA_SNAPSHOT_BASE_URL` empty to use the
+API's snapshot routes instead.

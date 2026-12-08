@@ -59,6 +59,6 @@ the authenticated principal against `PLAYLIST_ALLOWED_USERS`. Spotify secrets
 and tokens remain worker-side.
 
 See [architecture](docs/architecture.md), [deployment and provisioning](docs/deployment.md),
-and [Easy Auth setup](docs/easy-auth-setup.md). Deploy workflows update
-pre-provisioned resources and require the GitHub secrets and variables in the
-deployment guide. Azure resources and DNS are not created or changed by CI.
+and [Easy Auth setup](docs/easy-auth-setup.md). `infra/main.bicep` provisions the
+Azure resources; the deploy workflows only roll code onto them. DNS is not
+changed by CI.

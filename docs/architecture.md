@@ -38,7 +38,8 @@ different facts.
 
 `cmd/api` serves JSON only. Public snapshot and archive-search reads do not
 perform ingestion. Playlist requests require an Easy Auth validated identity,
-an exact `PLAYLIST_ALLOWED_USERS` match, and an `Idempotency-Key`. The API saves
+an allow-listed `PLAYLIST_ALLOWED_USERS` object ID or principal name, and an
+`Idempotency-Key`. The API saves
 the queued run and dispatch state before replying, allowing a retry with the
 same key to recover a queue delivery that failed or whose response was lost.
 
@@ -58,14 +59,15 @@ roll the current pointer backwards. Playlist run state is stored in the separate
 ## Azure boundaries
 
 - The API and workers use managed identity for Blob Storage and Queue access.
-- The API needs Blob read on snapshot/run containers and Queue message-send
-  permission. The worker needs Blob write on snapshot/run containers and Queue
-  processing permission.
+- The API needs Blob read on the snapshot container, Blob write on the run
+  container (it saves queued runs), and Queue message-send permission. The
+  worker needs Blob write on snapshot/run containers and Queue processing
+  permission.
 - Spotify credentials and the existing token blob remain worker-only. They are
   never sent to the PWA or API.
 - Easy Auth must remain enabled on the API container. The API trusts the
-  platform-injected `X-MS-CLIENT-PRINCIPAL-NAME` for the allow-list check; do not
-  expose the container without Easy Auth.
+  platform-injected `X-MS-CLIENT-PRINCIPAL-ID` or `X-MS-CLIENT-PRINCIPAL-NAME`
+  for the allow-list check; do not expose the container without Easy Auth.
 - Public anonymous Blob reads are optional. If tenant policy prevents them, leave
   `PWA_SNAPSHOT_BASE_URL` empty; the PWA reads the public snapshot endpoints on
   the API instead. Keep the token container private in either configuration.

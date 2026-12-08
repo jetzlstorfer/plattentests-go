@@ -187,10 +187,11 @@ function createRecordList(records) {
 function renderHighlights() {
   app.append(createHero("Album highlights", state.snapshot ? `${state.snapshot.records.length} records · Reviews and standout tracks` : "A saved snapshot is shown here when available."));
   if (!state.snapshot) {
+    const loadHint = "Load the latest shared snapshot. It will be saved here for future offline visits.";
     app.append(createEmpty(
       "No highlights saved on this device yet",
-      navigator.onLine ? "Load the latest shared snapshot. It will be saved here for future offline visits." : "Connect to the internet once to load highlights for this device.",
-      navigator.onLine ? "Load highlights" : "",
+      navigator.onLine ? (state.syncError ? `${state.syncError} Try again in a moment.` : loadHint) : "Connect to the internet once to load highlights for this device.",
+      navigator.onLine ? (state.syncError ? "Try again" : "Load highlights") : "",
       syncNow
     ));
     return;
@@ -465,8 +466,8 @@ async function syncNow() {
       let nextSnapshot = state.snapshot;
       if (!nextSnapshot || pointer.revision > nextSnapshot.revision) {
         const dataURL = snapshotBaseUrl ? `${snapshotBaseUrl}/${pointer.dataPath}` : `${apiBaseUrl}/api/snapshots/data?path=${encodeURIComponent(pointer.dataPath)}`;
-        const downloaded = await fetchJSON(dataURL, { signal: controller.signal, etag: pointer.etagOfData });
-        if (downloaded.notModified || !validateSnapshot(downloaded.value, pointer)) throw new Error("Shared snapshot data did not match its pointer.");
+        const downloaded = await fetchJSON(dataURL, { signal: controller.signal });
+        if (!validateSnapshot(downloaded.value, pointer)) throw new Error("Shared snapshot data did not match its pointer.");
         nextSnapshot = downloaded.value;
       }
       const nextMeta = { etag: current.etag, verifiedAt, revision: pointer.revision };

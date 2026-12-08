@@ -82,8 +82,9 @@ settings to the package-local envconfig struct. `PWA_*` settings are public
 configuration only; never place secrets or tokens in `web/config.js` or build
 output.
 
-`lint.yml` runs Go lint plus PWA Node tests/build. `deploy-pwa.yml` and
-`deploy-backend.yml` update pre-provisioned resources. They do not create Azure
-resources, role assignments, App Registrations, or DNS. Follow
+`lint.yml` runs Go lint plus PWA Node tests/build. `infra/main.bicep` provisions
+the API, jobs, identities, roles, storage containers, and Static Web App.
+`deploy-pwa.yml` and `deploy-backend.yml` only update those resources; they do
+not create Azure resources, role assignments, App Registrations, or DNS. Follow
 `docs/architecture.md`, `docs/deployment.md`, and `docs/easy-auth-setup.md`.
-`deploy-aca.yml` is manual-only legacy rollback deployment until cut-over.
+`deploy-aca.yml` is manual-only legacy deployment.

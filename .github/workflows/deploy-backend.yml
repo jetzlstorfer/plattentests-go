@@ -50,6 +50,22 @@ jobs:
           push: true
           tags: ${{ env.WORKER_IMAGE }}:${{ github.sha }}
 
+      # Container Apps pulls these images without registry credentials.
+      - name: Check images are publicly pullable
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          for image in "$API_IMAGE" "$WORKER_IMAGE"; do
+            token=$(curl -fsS "https://auth.docker.io/token?service=registry.docker.io&scope=repository:${image}:pull" | jq -r .token)
+            if ! curl -fsSI -o /dev/null \
+              -H "Authorization: Bearer ${token}" \
+              -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json" \
+              "https://registry-1.docker.io/v2/${image}/manifests/${IMAGE_TAG}"; then
+              echo "::error::${image}:${IMAGE_TAG} is not anonymously pullable. Make the Docker Hub repository public, then rerun."
+              exit 1
+            fi
+          done
+
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

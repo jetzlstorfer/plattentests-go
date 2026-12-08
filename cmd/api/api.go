@@ -173,13 +173,33 @@ func (a *apiServer) search(c *gin.Context) {
 	c.JSON(http.StatusOK, crawler.Search(query))
 }
 
+// authorizePrincipal matches the Easy Auth object ID or principal name against
+// the allow-list and returns the stable identity used for idempotency.
+func (a *apiServer) authorizePrincipal(c *gin.Context) (string, int) {
+	id := strings.ToLower(strings.TrimSpace(c.GetHeader("X-MS-CLIENT-PRINCIPAL-ID")))
+	name := strings.ToLower(strings.TrimSpace(c.GetHeader("X-MS-CLIENT-PRINCIPAL-NAME")))
+	if id == "" && name == "" {
+		return "", http.StatusUnauthorized
+	}
+	_, idAllowed := a.allowed[id]
+	_, nameAllowed := a.allowed[name]
+	if (id == "" || !idAllowed) && (name == "" || !nameAllowed) {
+		slog.Warn("playlist request from principal outside allow-list", "principal_id", id)
+		return "", http.StatusForbidden
+	}
+	if id != "" {
+		return id, http.StatusOK
+	}
+	return name, http.StatusOK
+}
+
 func (a *apiServer) createPlaylistRun(c *gin.Context) {
-	principal := strings.ToLower(strings.TrimSpace(c.GetHeader("X-MS-CLIENT-PRINCIPAL-NAME")))
-	if principal == "" {
+	principal, status := a.authorizePrincipal(c)
+	switch status {
+	case http.StatusUnauthorized:
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "sign in to create a playlist"})
 		return
-	}
-	if _, ok := a.allowed[principal]; !ok {
+	case http.StatusForbidden:
 		c.JSON(http.StatusForbidden, gin.H{"error": "your account is not allowed to create playlists"})
 		return
 	}
@@ -334,18 +354,26 @@ func writeBlobError(c *gin.Context, err error) {
 	c.JSON(http.StatusServiceUnavailable, gin.H{"error": "requested data is temporarily unavailable"})
 }
 
-func corsMiddleware(origin string) gin.HandlerFunc {
+// corsMiddleware allows the comma-separated exact origins in origins.
+func corsMiddleware(origins string) gin.HandlerFunc {
+	allowed := make(map[string]struct{})
+	for _, origin := range strings.Split(origins, ",") {
+		if origin = strings.TrimRight(strings.TrimSpace(origin), "/"); origin != "" {
+			allowed[origin] = struct{}{}
+		}
+	}
 	return func(c *gin.Context) {
 		requestOrigin := c.GetHeader("Origin")
-		if requestOrigin != "" && requestOrigin == origin {
-			c.Header("Access-Control-Allow-Origin", origin)
+		_, originAllowed := allowed[requestOrigin]
+		if requestOrigin != "" && originAllowed {
+			c.Header("Access-Control-Allow-Origin", requestOrigin)
 			c.Header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 			c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key, If-None-Match")
 			c.Header("Access-Control-Expose-Headers", "ETag")
 			c.Header("Vary", "Origin")
 		}
 		if c.Request.Method == http.MethodOptions {
-			if requestOrigin != origin {
+			if !originAllowed {
 				c.AbortWithStatus(http.StatusForbidden)
 				return
 			}

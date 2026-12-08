@@ -2,9 +2,10 @@
 
 The static PWA uses MSAL.js for interactive sign-in and requests an access token
 for the playlist API. Azure Container Apps Easy Auth validates that bearer token
-before the API handler receives the request. The API reads the injected
-`X-MS-CLIENT-PRINCIPAL-NAME` and checks it against `PLAYLIST_ALLOWED_USERS`.
-The UI itself and public snapshot/search reads remain anonymous.
+before the API handler receives the request. The API checks the injected
+`X-MS-CLIENT-PRINCIPAL-ID` (Entra object ID) or `X-MS-CLIENT-PRINCIPAL-NAME`
+against `PLAYLIST_ALLOWED_USERS`. The UI itself and public snapshot/search reads
+remain anonymous.
 
 The API trusts this platform-injected identity header. Keep Easy Auth enabled on
 the API Container App and do not route around it or expose the container through
@@ -15,15 +16,18 @@ another ingress. CORS is not an authentication mechanism.
 Use the same tenant for the PWA SPA and the API unless a separate identity
 design is intentionally configured.
 
-1. Register a single-tenant **API** application. Under **Expose an API**, set an
-   Application ID URI (for example `api://<api-client-id>`) and add a delegated
-   scope such as `playlist.create`.
-2. Register a single-tenant **SPA** application. Add the PWA origin's redirect
-   URI, for example `https://<PWA-host>/`. Grant delegated permission to the
-   API scope. Admin consent may be required by tenant policy.
-3. Configure the API Container App's Microsoft identity provider to validate
-   access tokens for the API audience. Include the Application ID URI/client ID
-   as accepted audiences as appropriate for the selected token version.
+1. Register a single-tenant **API** application (`plattentests-api`). Under
+   **Expose an API**, set the Application ID URI to `api://<api-client-id>`,
+   add the delegated scope `playlist.create`, and set
+   `requestedAccessTokenVersion` to `2` in the manifest.
+2. Register a single-tenant **SPA** application (`plattentests-pwa`). Add a SPA
+   redirect URI for every PWA origin, without a trailing slash, for example
+   `https://<PWA-host>` and `https://<default-host>.azurestaticapps.net`; MSAL
+   uses `location.origin` unless `PWA_REDIRECT_URI` is set. Grant delegated
+   permission to the API scope. Admin consent may be required by tenant policy.
+3. `infra/main.bicep` configures the API Container App's Microsoft identity
+   provider with the v2.0 issuer and accepts both `api://<api-client-id>` and
+   the bare client ID as audiences.
 4. Require assignments or otherwise restrict who can sign in where supported;
    the application allow-list remains the final playlist authorization check.
 
@@ -41,15 +45,19 @@ PWA_API_BASE_URL=https://<API-host>
 are public client configuration, not credentials. The app registration's SPA
 redirect URI must exactly match the deployed origin/path.
 
-Set these Container App environment variables:
+The template sets these Container App environment variables from its
+`pwaOrigins` and `playlistAllowedUsers` parameters:
 
 ```text
-PWA_ORIGIN=https://<PWA-host>
-PLAYLIST_ALLOWED_USERS=<owner UPN(s), comma-separated>
+PWA_ORIGIN=https://<PWA-host>,https://<default-host>.azurestaticapps.net
+PLAYLIST_ALLOWED_USERS=<object ID(s) or principal name(s), comma-separated>
 ```
 
-The CORS origin must be the exact PWA origin, without a trailing slash. See
-[`deployment.md`](deployment.md) for all API/worker settings and required roles.
+Each CORS origin must be exact, without a trailing slash. Prefer object IDs in
+the allow-list (`az ad signed-in-user show --query id -o tsv`): they are
+immutable, while the principal name of a Microsoft account guest does not match
+its email or guest UPN. See [`deployment.md`](deployment.md) for all API/worker
+settings and required roles.
 
 ## Easy Auth behavior
 
@@ -71,8 +79,9 @@ Verify in a real browser that:
 - the PWA obtains an API access token and redirects back to the configured SPA
   URI;
 - an API request without a token reaches the app but cannot create a run;
-- a valid token produces the expected `X-MS-CLIENT-PRINCIPAL-NAME`;
-- an identity outside `PLAYLIST_ALLOWED_USERS` receives 403;
+- a valid token from an allow-listed identity creates a test run;
+- an identity outside `PLAYLIST_ALLOWED_USERS` receives 403 and the API logs
+  its rejected `principal_id`;
 - a token with the wrong audience is rejected by Easy Auth;
 - CORS preflight works without a token and no other origin is allowed.
 

@@ -60,8 +60,9 @@ to ignored `web/dist/`.
   Storage Queue. Use ETag conditions when claiming queued runs so duplicate
   deliveries cannot run Spotify concurrently.
 - Easy Auth must validate bearer tokens on the API container. The API trusts
-  platform-injected `X-MS-CLIENT-PRINCIPAL-NAME` for the owner allow-list; never
-  expose the API without Easy Auth.
+  platform-injected `X-MS-CLIENT-PRINCIPAL-ID` (preferred) or
+  `X-MS-CLIENT-PRINCIPAL-NAME` for the owner allow-list; never expose the API
+  without Easy Auth.
 - Keep Spotify credentials and the existing token blob private and worker-side.
   Never commit `.env`, tokens, client secrets, or Azure keys.
 
@@ -71,7 +72,7 @@ Copy `env.sample` to `.env`; Make includes and exports it. Keep runtime settings
 in the consuming package's envconfig struct. `PWA_*` settings are public browser
 configuration and must not contain credentials.
 
-`.github/workflows/lint.yml` runs Go lint and PWA tests/build. The PWA and backend
-deployment workflows update existing Azure resources; provisioning, identity
-roles, custom domains, and first successful jobs are documented in
-`docs/deployment.md`. The old `webui` deployment is manual-only until cut-over.
+`.github/workflows/lint.yml` runs Go lint and PWA tests/build. `infra/main.bicep`
+provisions the API, jobs, identities, roles, storage containers, and Static Web
+App; the PWA and backend deployment workflows only update those resources. See
+`docs/deployment.md`. The old `webui` deployment is manual-only legacy code.

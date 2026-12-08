@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -66,6 +67,39 @@ func TestCreatePlaylistRunRequiresAllowlistedPrincipal(t *testing.T) {
 	}
 	if len(queue.messages) != 0 {
 		t.Fatalf("queued %d messages for rejected requests", len(queue.messages))
+	}
+}
+
+func TestCreatePlaylistRunAllowsPrincipalObjectID(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	const objectID = "0f6c5a8e-1111-4222-8333-944455556666"
+	queue := &fakeQueue{}
+	engine := newAPI("https://pwa.example.test", strings.ToUpper(objectID), store.NewMemoryBlobStore(), store.NewMemoryBlobStore(), queue)
+
+	tests := []struct {
+		name       string
+		objectID   string
+		wantStatus int
+	}{
+		{name: "allow-listed object ID", objectID: objectID, wantStatus: http.StatusAccepted},
+		{name: "other object ID", objectID: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", wantStatus: http.StatusForbidden},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodPost, "/api/playlist-runs", bytes.NewBufferString(`{"target":"test"}`))
+			request.Header.Set("Content-Type", "application/json")
+			request.Header.Set("Idempotency-Key", "case-"+test.name)
+			request.Header.Set("X-MS-CLIENT-PRINCIPAL-ID", test.objectID)
+			request.Header.Set("X-MS-CLIENT-PRINCIPAL-NAME", "Display Name")
+			response := httptest.NewRecorder()
+			engine.ServeHTTP(response, request)
+			if response.Code != test.wantStatus {
+				t.Fatalf("status = %d, want %d", response.Code, test.wantStatus)
+			}
+		})
+	}
+	if len(queue.messages) != 1 {
+		t.Fatalf("queued %d messages, want 1 for the allow-listed object ID", len(queue.messages))
 	}
 }
 
@@ -216,6 +250,25 @@ func TestCORSAllowsOnlyConfiguredOrigin(t *testing.T) {
 	engine.ServeHTTP(response, request)
 	if response.Code != http.StatusNoContent || response.Header().Get("Access-Control-Allow-Origin") != "https://pwa.example.test" {
 		t.Fatalf("preflight = %d, allow-origin %q", response.Code, response.Header().Get("Access-Control-Allow-Origin"))
+	}
+}
+
+func TestCORSAllowsEachConfiguredOrigin(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := newAPI("https://a.example.test, https://b.example.test/", "owner@example.test", store.NewMemoryBlobStore(), store.NewMemoryBlobStore(), &fakeQueue{})
+	for origin, want := range map[string]int{
+		"https://a.example.test":    http.StatusNoContent,
+		"https://b.example.test":    http.StatusNoContent,
+		"https://evil.example.test": http.StatusForbidden,
+	} {
+		request := httptest.NewRequest(http.MethodOptions, "/api/playlist-runs", nil)
+		request.Header.Set("Origin", origin)
+		response := httptest.NewRecorder()
+		engine.ServeHTTP(response, request)
+		allowOrigin := response.Header().Get("Access-Control-Allow-Origin")
+		if response.Code != want || (want == http.StatusNoContent) != (allowOrigin == origin) {
+			t.Fatalf("%s preflight = %d, allow-origin %q", origin, response.Code, allowOrigin)
+		}
 	}
 }
 
