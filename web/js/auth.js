@@ -12,7 +12,10 @@ async function getClient(config) {
       auth: {
         clientId: config.clientId,
         authority: config.authority,
-        redirectUri: config.redirectUri || location.origin
+        redirectUri: config.redirectUri || location.origin,
+        // The app routes with the fragment, so MSAL's hash-only navigation back
+        // to the starting route would leave the response unprocessed.
+        navigateToLoginRequestUrl: false
       },
       cache: {
         cacheLocation: "sessionStorage",

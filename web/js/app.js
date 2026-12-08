@@ -1,4 +1,5 @@
 import { clearPendingRunKey, getPendingRunKey, readLocalState, saveRun, saveSnapshot } from "./database.js";
+import { isAuthRedirectHash, routeFromHash } from "./routes.js";
 import { deriveStatus } from "./status.js";
 
 const config = globalThis.APP_CONFIG || {};
@@ -15,7 +16,7 @@ const state = {
   snapshot: null,
   meta: null,
   run: null,
-  route: routeFromHash(),
+  route: routeFromHash(location.hash),
   query: "",
   remoteRecords: null,
   loadingSearch: false,
@@ -25,6 +26,7 @@ const state = {
   syncing: false,
   saved: false,
   authLoading: false,
+  authReady: false,
   authAccount: null,
   authError: "",
   runError: "",
@@ -37,11 +39,6 @@ let latestInFlight;
 let authModule;
 let authInFlight;
 let searchController;
-
-function routeFromHash() {
-  const candidate = location.hash.slice(1);
-  return ["highlights", "search", "playlist"].includes(candidate) ? candidate : "highlights";
-}
 
 function prettyDate(value) {
   if (!value) return "unknown";
@@ -390,10 +387,15 @@ function render() {
   }
   const pages = { highlights: renderHighlights, search: renderSearch, playlist: renderPlaylist };
   preserveView(pages[state.route] || renderHighlights);
-  if (state.route === "playlist" && navigator.onLine && config.msal?.clientId && !state.authAccount && !state.authLoading && !state.authError) {
-    void initializeAuth();
-  }
-  if (state.route === "playlist" && navigator.onLine) void refreshLatestRun();
+}
+
+// Keep network and auth side effects out of render(): they render again when
+// they settle, so triggering them from render() can loop without yielding.
+function enterPlaylist() {
+  if (state.route !== "playlist" || !navigator.onLine) return;
+  if (config.msal?.clientId && !state.authReady && !state.authError) void initializeAuth();
+  void refreshLatestRun();
+  void pollPlaylistRun(state.run?.runId);
 }
 
 function apiOrBlobURL(path) {
@@ -502,6 +504,7 @@ async function initializeAuth() {
     try {
       authModule ||= await import("./auth.bundle.js");
       state.authAccount = await authModule.initialize(config.msal);
+      state.authReady = true;
     } catch (error) {
       state.authError = error.message || "Sign-in is unavailable.";
     } finally {
@@ -680,16 +683,16 @@ window.addEventListener("hashchange", () => {
   searchController?.abort();
   searchController = undefined;
   state.loadingSearch = false;
-  state.route = routeFromHash();
+  state.route = routeFromHash(location.hash);
   state.remoteRecords = null;
   state.searchError = "";
   render();
-  if (state.route === "playlist") void pollPlaylistRun(state.run?.runId);
+  enterPlaylist();
 });
 window.addEventListener("online", () => {
   state.syncError = "";
   void syncNow();
-  void refreshLatestRun();
+  enterPlaylist();
 });
 window.addEventListener("offline", render);
 window.addEventListener("focus", () => {
@@ -704,6 +707,8 @@ document.addEventListener("visibilitychange", () => {
 syncButton.addEventListener("click", () => void syncNow());
 
 async function start() {
+  const authRedirect = isAuthRedirectHash(location.hash);
+  if (authRedirect) state.route = "playlist";
   render();
   try {
     const local = await readLocalState();
@@ -724,6 +729,13 @@ async function start() {
       updateStatus();
     });
   }
+  if (authRedirect) {
+    // MSAL reads the response from the fragment and clears it; then return to
+    // the playlist route unless the user already navigated elsewhere.
+    await initializeAuth();
+    if (!location.hash || isAuthRedirectHash(location.hash)) location.replace("#playlist");
+  }
+  enterPlaylist();
 }
 
 void start();
