@@ -800,7 +800,6 @@ window.addEventListener("hashchange", () => {
   searchController = undefined;
   state.loadingSearch = false;
   state.route = routeFromHash(location.hash);
-  state.remoteRecords = null;
   state.searchError = "";
   render();
   window.scrollTo(0, 0);
