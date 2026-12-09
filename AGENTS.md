@@ -18,7 +18,7 @@ internal/auth/     Spotify OAuth and existing private token persistence
 internal/snapshot/ Versioned snapshot models and validation
 internal/store/    Blob/Queue adapters and snapshot publisher
 web/               Static PWA, IndexedDB, service worker, and build
-webui/             Legacy app kept for rollback during infrastructure cut-over
+docs/legacy/       Screenshots of the retired server-rendered web UI
 ```
 
 ## Build and test
@@ -75,4 +75,4 @@ configuration and must not contain credentials.
 `.github/workflows/lint.yml` runs Go lint and PWA tests/build. `infra/main.bicep`
 provisions the API, jobs, identities, roles, storage containers, and Static Web
 App; the PWA and backend deployment workflows only update those resources. See
-`docs/deployment.md`. The old `webui` deployment is manual-only legacy code.
+`docs/deployment.md`.
