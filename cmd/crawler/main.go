@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/PuerkitoBio/goquery"
-	"github.com/gin-gonic/gin"
 	"golang.org/x/net/html/charset"
 )
 
@@ -89,21 +88,6 @@ type Track struct {
 	Tracklink   string
 	Found       bool
 	IsHighlight bool
-}
-
-// GetRecordsOfTheWeek return array of names for highlights of the week
-func GetRecordsOfTheWeek() []Record {
-	highlights, err := GetRecordsOfTheWeekSafe()
-	if err != nil {
-		slog.Error("failed to fetch records of the week", "error", err)
-		return nil
-	}
-	return highlights
-}
-
-// GetRecordsOfTheWeekSafe returns records and propagates HTTP/parse errors to caller.
-func GetRecordsOfTheWeekSafe() ([]Record, error) {
-	return GetRecordsOfTheWeekSafeContext(context.Background())
 }
 
 // GetRecordsOfTheWeekSafeContext fetches the weekly highlights and honors ctx
@@ -211,24 +195,6 @@ func getRecordsOfTheWeekSafe(ctx context.Context, indexURL, recordBaseURL string
 	})
 
 	return records, nil
-}
-
-// PrintRecordsOfTheWeek writes all records of the week as JSON.
-func PrintRecordsOfTheWeek(c *gin.Context) {
-	c.IndentedJSON(http.StatusOK, GetRecordsOfTheWeek())
-}
-
-// GetRecord writes one record selected by review id as JSON.
-func GetRecord(c *gin.Context) {
-	idParam := c.Param("id")
-	id, err := strconv.Atoi(idParam)
-	if err != nil {
-		c.String(http.StatusBadRequest, "invalid record identifier")
-		return
-	}
-	recordUrl := "rezi.php?show="
-	recordLink := baseurl + recordUrl + strconv.Itoa(id)
-	c.IndentedJSON(http.StatusOK, getHighlightsByRecordLink(recordLink))
 }
 
 // getting highlights of a particular record by recordLink
@@ -367,16 +333,6 @@ func getHighlightsByRecordLinkSafeContext(ctx context.Context, recordLink string
 
 func normalizeTrackName(track string) string {
 	return strings.ToLower(strings.Join(strings.Fields(track), " "))
-}
-
-// GetRecordOfTheWeekBandName returns the band name of the current record of the week.
-func GetRecordOfTheWeekBandName() string {
-	band, err := GetRecordOfTheWeekBandNameSafe()
-	if err != nil {
-		slog.Error("failed to fetch record of the week", "error", err)
-		return ""
-	}
-	return band
 }
 
 // GetRecordOfTheWeekBandNameSafe returns the band name of the current record of the week.
@@ -528,11 +484,4 @@ func parseSearchResults(doc *goquery.Document, base *url.URL) []SearchResult {
 	})
 
 	return results
-}
-
-// SearchRecords is a Gin handler that exposes Search as a JSON endpoint.
-// It expects the search term in the "q" query parameter.
-func SearchRecords(c *gin.Context) {
-	query := c.Query("q")
-	c.IndentedJSON(http.StatusOK, Search(query))
 }

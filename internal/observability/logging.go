@@ -6,13 +6,12 @@ import (
 	"os"
 )
 
-// ConfigureLogging installs JSON logging on stdout and redirects the standard
-// library logger through the same handler.
+// ConfigureLogging installs JSON logging on stdout. slog.SetDefault also routes
+// the standard library logger through the same handler.
 func ConfigureLogging(serviceName string) {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service.name", serviceName)
-	slog.SetDefault(logger)
+	slog.SetDefault(newJSONLogger(os.Stdout, serviceName))
 }
 
-func newJSONLogger(output io.Writer) *slog.Logger {
-	return slog.New(slog.NewJSONHandler(output, nil))
+func newJSONLogger(output io.Writer, serviceName string) *slog.Logger {
+	return slog.New(slog.NewJSONHandler(output, nil)).With("service.name", serviceName)
 }

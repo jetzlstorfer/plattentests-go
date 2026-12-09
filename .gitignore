@@ -12,21 +12,14 @@
 *.out
 
 
-/tools/NuGet.exe
-/App_Data
 /secrets
 /data
 .secrets
-appsettings.json
-local.settings.json
 
 creds.sh
 bin/
 log.txt
 *token.txt
 .env*
-plattentests-go
 web/node_modules/
-web/app.bundle.js
-web/auth.bundle.js
 web/dist/

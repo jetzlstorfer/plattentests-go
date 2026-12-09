@@ -1,10 +1,9 @@
 # Logging and observability
 
-The web UI and token manager configure Go's `log/slog` JSON handler at startup.
-Existing standard-library `log` calls are redirected through that handler, so
-application logs are JSON records on stdout. The web UI also emits one structured
-request summary with the method, matched route, response status, and duration. It
-does not record query strings or authenticated user names.
+The API, worker, and token CLI configure Go's `log/slog` JSON handler at startup
+and tag every record with `service.name`. Existing standard-library `log` calls
+are redirected through that handler, so application logs are JSON records on
+stdout. Logs do not record query strings or authenticated user names.
 
 Azure Container Apps collects container stdout and stderr. The destination
 (Log Analytics, Azure Monitor, or none) is selected on the Container Apps

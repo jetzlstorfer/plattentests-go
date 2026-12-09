@@ -49,8 +49,8 @@ to ignored `web/dist/`.
   blob is written.
 - Plattentests responses are ISO-8859-1. Decode with
   `newDocumentFromPlattentestsResponse`; never parse the response body as UTF-8.
-- Use `GetRecordsOfTheWeekSafe()` or its context-aware variant when errors can
-  be surfaced. Do not publish empty or malformed crawls.
+- Use `GetRecordsOfTheWeekSafeContext()` so errors and cancellation are
+  surfaced. Do not publish empty or malformed crawls.
 - Preserve deterministic ordering around concurrent fetches; crawler and creator
   fan-out use goroutines and `sync.WaitGroup`.
 - Sanitize artist and track names separately before Spotify searches. Candidate
