@@ -105,10 +105,12 @@ Optional variables override `AZURE_RESOURCE_GROUP` (default
 
 ## Workflows
 
-- `deploy-pwa.yml` builds `web/` and deploys it to Static Web Apps when run
-  manually from `main`. It fails early when a required PWA variable is missing.
-- `deploy-backend.yml` pushes the API and worker images to Docker Hub, checks
-  that both can be pulled anonymously, and then updates the API and both jobs.
+- `deploy-pwa.yml` builds `web/` and deploys it to Static Web Apps on every push
+  to `main`, including merged pull requests. It can also be run manually from
+  `main` and fails early when a required PWA variable is missing.
+- `deploy-backend.yml` is run manually from `main`. It pushes the API and worker
+  images to Docker Hub, checks that both can be pulled anonymously, and then
+  updates the API and both jobs.
   Docker Hub creates a repository on first push; if your account defaults to
   private repositories, make both public and rerun the workflow. Container Apps
   pulls them without registry credentials.
