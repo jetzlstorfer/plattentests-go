@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// mockHTML returns a minimal HTML page that matches the selectors used by getHighlightsByRecordLink.
+// mockRecordHTML returns a minimal HTML page that matches the selectors used by getHighlightsByRecordLinkSafeContext.
 func mockRecordHTML(band, record, imageHref, score, date string, tracks []string, headline, description string) string {
 	trackItems := ""
 	for _, t := range tracks {
@@ -44,6 +44,15 @@ func mockRecordHTML(band, record, imageHref, score, date string, tracks []string
 </body></html>`, imgTag, band, record, date, score, h2Section, trackItems, trackItems)
 }
 
+func fetchRecord(t *testing.T, url string) Record {
+	t.Helper()
+	record, err := getHighlightsByRecordLinkSafeContext(context.Background(), url)
+	if err != nil {
+		t.Fatalf("getHighlightsByRecordLinkSafeContext(%q) error = %v", url, err)
+	}
+	return record
+}
+
 func startMockServer(t *testing.T, html string) *httptest.Server {
 	t.Helper()
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +77,7 @@ func TestGetHighlightsByRecordLink_BasicRecord(t *testing.T) {
 	srv := startMockServer(t, html)
 	defer srv.Close()
 
-	rec := getHighlightsByRecordLink(srv.URL)
+	rec := fetchRecord(t, srv.URL)
 
 	if rec.Band != "Test Band" {
 		t.Errorf("Band = %q, want %q", rec.Band, "Test Band")
@@ -128,7 +137,7 @@ func TestGetHighlightsByRecordLink_UsesFullTracklistAndMarksHighlights(t *testin
 	srv := startMockServer(t, html)
 	defer srv.Close()
 
-	rec := getHighlightsByRecordLink(srv.URL)
+	rec := fetchRecord(t, srv.URL)
 
 	if len(rec.Tracks) != 3 {
 		t.Fatalf("len(Tracks) = %d, want 3", len(rec.Tracks))
@@ -155,7 +164,7 @@ func TestGetHighlightsByRecordLink_ImageURL(t *testing.T) {
 	srv := startMockServer(t, html)
 	defer srv.Close()
 
-	rec := getHighlightsByRecordLink(srv.URL)
+	rec := fetchRecord(t, srv.URL)
 
 	expectedImage := baseurl + "img/album_cover.jpg"
 	if rec.Image != expectedImage {
@@ -174,7 +183,7 @@ func TestGetHighlightsByRecordLink_NoImage(t *testing.T) {
 	srv := startMockServer(t, html)
 	defer srv.Close()
 
-	rec := getHighlightsByRecordLink(srv.URL)
+	rec := fetchRecord(t, srv.URL)
 
 	if rec.Image != "no image found" {
 		t.Errorf("Image = %q, want %q", rec.Image, "no image found")
@@ -192,7 +201,7 @@ func TestGetHighlightsByRecordLink_DashTracksAreSkipped(t *testing.T) {
 	srv := startMockServer(t, html)
 	defer srv.Close()
 
-	rec := getHighlightsByRecordLink(srv.URL)
+	rec := fetchRecord(t, srv.URL)
 
 	// Only "Real Track" should appear; dash entries are skipped
 	if len(rec.Tracks) != 1 {
@@ -213,7 +222,7 @@ func TestGetHighlightsByRecordLink_NoTracks(t *testing.T) {
 	srv := startMockServer(t, html)
 	defer srv.Close()
 
-	rec := getHighlightsByRecordLink(srv.URL)
+	rec := fetchRecord(t, srv.URL)
 
 	if len(rec.Tracks) != 0 {
 		t.Errorf("expected 0 tracks, got %d", len(rec.Tracks))
@@ -233,7 +242,7 @@ func TestGetHighlightsByRecordLink_HeadlineAndDescription(t *testing.T) {
 	srv := startMockServer(t, html)
 	defer srv.Close()
 
-	rec := getHighlightsByRecordLink(srv.URL)
+	rec := fetchRecord(t, srv.URL)
 
 	if rec.Headline != "An Epic Headline" {
 		t.Errorf("Headline = %q, want %q", rec.Headline, "An Epic Headline")
@@ -256,7 +265,7 @@ func TestGetHighlightsByRecordLink_ShortDescriptionSkipped(t *testing.T) {
 	srv := startMockServer(t, html)
 	defer srv.Close()
 
-	rec := getHighlightsByRecordLink(srv.URL)
+	rec := fetchRecord(t, srv.URL)
 
 	if rec.Description != "" {
 		t.Errorf("Description should be empty for short paragraphs, got %q", rec.Description)
@@ -277,7 +286,7 @@ func TestGetHighlightsByRecordLink_DescriptionExcludesNavText(t *testing.T) {
 	srv := startMockServer(t, html)
 	defer srv.Close()
 
-	rec := getHighlightsByRecordLink(srv.URL)
+	rec := fetchRecord(t, srv.URL)
 
 	if rec.Description != "" {
 		t.Errorf("Description should exclude nav text, got %q", rec.Description)
@@ -294,7 +303,7 @@ func TestGetHighlightsByRecordLink_NoH2NoHeadline(t *testing.T) {
 	srv := startMockServer(t, html)
 	defer srv.Close()
 
-	rec := getHighlightsByRecordLink(srv.URL)
+	rec := fetchRecord(t, srv.URL)
 
 	if rec.Headline != "" {
 		t.Errorf("Headline should be empty when no h2 present, got %q", rec.Headline)
@@ -313,7 +322,7 @@ func TestGetHighlightsByRecordLink_RecordLink(t *testing.T) {
 	srv := startMockServer(t, html)
 	defer srv.Close()
 
-	rec := getHighlightsByRecordLink(srv.URL)
+	rec := fetchRecord(t, srv.URL)
 
 	if rec.Link != srv.URL {
 		t.Errorf("Link = %q, want %q", rec.Link, srv.URL)
@@ -331,7 +340,7 @@ func TestGetHighlightsByRecordLink_PrefersVoeReleaseDate(t *testing.T) {
 	srv := startMockServer(t, html)
 	defer srv.Close()
 
-	rec := getHighlightsByRecordLink(srv.URL)
+	rec := fetchRecord(t, srv.URL)
 
 	if rec.ReleaseDate != "29.05.2026" {
 		t.Errorf("ReleaseDate = %q, want %q", rec.ReleaseDate, "29.05.2026")
