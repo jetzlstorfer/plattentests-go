@@ -85,6 +85,7 @@ Repository **Variables** for the PWA build (public values only):
 | --- | --- |
 | `PWA_API_BASE_URL` | `apiBaseUrl` output |
 | `PWA_SNAPSHOT_BASE_URL` | `snapshotBaseUrl` output; leave empty to read snapshots through the API |
+| `PWA_SPOTIFY_PLAYLIST_ID` | Optional public Spotify playlist ID for the embedded preview; defaults to the existing weekly fan-project playlist (`2Bc5TRdMTj6OHwt32x5T6Y`). This does not change the worker's playlist targets. |
 | `PWA_CLIENT_ID` | `plattentests-pwa` client ID |
 | `PWA_AUTHORITY` | `https://login.microsoftonline.com/<tenant-id>` |
 | `PWA_API_SCOPE` | `api://<api-client-id>/playlist.create` |

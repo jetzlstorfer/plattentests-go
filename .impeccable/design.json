@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T08:39:19.421Z",
+  "title": "Design System: Plattentests — The Listening Crate",
+  "extensions": {
+    "colorMeta": {
+      "daylight-bg": {
+        "role": "neutral",
+        "displayName": "Mineral paper",
+        "tonalRamp": ["oklch(0.150 0.0067 115.71)", "oklch(0.264 0.0067 115.71)", "oklch(0.379 0.0067 115.71)", "oklch(0.493 0.0067 115.71)", "oklch(0.607 0.0067 115.71)", "oklch(0.721 0.0067 115.71)", "oklch(0.836 0.0067 115.71)", "oklch(0.950 0.0067 115.71)"]
+      },
+      "daylight-ink": {
+        "role": "neutral",
+        "displayName": "Daylight green-black ink",
+        "tonalRamp": ["oklch(0.150 0.0151 141.16)", "oklch(0.264 0.0151 141.16)", "oklch(0.379 0.0151 141.16)", "oklch(0.493 0.0151 141.16)", "oklch(0.607 0.0151 141.16)", "oklch(0.721 0.0151 141.16)", "oklch(0.836 0.0151 141.16)", "oklch(0.950 0.0151 141.16)"]
+      },
+      "daylight-muted": {
+        "role": "neutral",
+        "displayName": "Daylight quiet ink",
+        "tonalRamp": ["oklch(0.150 0.0191 133.95)", "oklch(0.264 0.0191 133.95)", "oklch(0.379 0.0191 133.95)", "oklch(0.493 0.0191 133.95)", "oklch(0.607 0.0191 133.95)", "oklch(0.721 0.0191 133.95)", "oklch(0.836 0.0191 133.95)", "oklch(0.950 0.0191 133.95)"]
+      },
+      "daylight-line": {
+        "role": "neutral",
+        "displayName": "Daylight divider",
+        "tonalRamp": ["oklch(0.150 0.0159 126.85)", "oklch(0.264 0.0159 126.85)", "oklch(0.379 0.0159 126.85)", "oklch(0.493 0.0159 126.85)", "oklch(0.607 0.0159 126.85)", "oklch(0.721 0.0159 126.85)", "oklch(0.836 0.0159 126.85)", "oklch(0.950 0.0159 126.85)"]
+      },
+      "daylight-red": {
+        "role": "primary",
+        "displayName": "Daylight record red",
+        "tonalRamp": ["oklch(0.150 0.1838 24.86)", "oklch(0.264 0.1838 24.86)", "oklch(0.379 0.1838 24.86)", "oklch(0.493 0.1838 24.86)", "oklch(0.607 0.1838 24.86)", "oklch(0.721 0.1838 24.86)", "oklch(0.836 0.1838 24.86)", "oklch(0.950 0.1838 24.86)"]
+      },
+      "daylight-panel": {
+        "role": "neutral",
+        "displayName": "Daylight inset surface",
+        "tonalRamp": ["oklch(0.150 0.0124 121.71)", "oklch(0.264 0.0124 121.71)", "oklch(0.379 0.0124 121.71)", "oklch(0.493 0.0124 121.71)", "oklch(0.607 0.0124 121.71)", "oklch(0.721 0.0124 121.71)", "oklch(0.836 0.0124 121.71)", "oklch(0.950 0.0124 121.71)"]
+      },
+      "daylight-button-ink": {
+        "role": "neutral",
+        "displayName": "Daylight button white",
+        "tonalRamp": ["oklch(0.150 0.0000 0.00)", "oklch(0.264 0.0000 0.00)", "oklch(0.379 0.0000 0.00)", "oklch(0.493 0.0000 0.00)", "oklch(0.607 0.0000 0.00)", "oklch(0.721 0.0000 0.00)", "oklch(0.836 0.0000 0.00)", "oklch(0.950 0.0000 0.00)"]
+      },
+      "daylight-deck": {
+        "role": "neutral",
+        "displayName": "Daylight sage deck",
+        "tonalRamp": ["oklch(0.150 0.0171 125.32)", "oklch(0.264 0.0171 125.32)", "oklch(0.379 0.0171 125.32)", "oklch(0.493 0.0171 125.32)", "oklch(0.607 0.0171 125.32)", "oklch(0.721 0.0171 125.32)", "oklch(0.836 0.0171 125.32)", "oklch(0.950 0.0171 125.32)"]
+      },
+      "daylight-deck-edge": {
+        "role": "neutral",
+        "displayName": "Daylight deck edge",
+        "tonalRamp": ["oklch(0.150 0.0282 125.76)", "oklch(0.264 0.0282 125.76)", "oklch(0.379 0.0282 125.76)", "oklch(0.493 0.0282 125.76)", "oklch(0.607 0.0282 125.76)", "oklch(0.721 0.0282 125.76)", "oklch(0.836 0.0282 125.76)", "oklch(0.950 0.0282 125.76)"]
+      },
+      "daylight-deck-ink": {
+        "role": "neutral",
+        "displayName": "Daylight deck lettering",
+        "tonalRamp": ["oklch(0.150 0.0330 128.44)", "oklch(0.264 0.0330 128.44)", "oklch(0.379 0.0330 128.44)", "oklch(0.493 0.0330 128.44)", "oklch(0.607 0.0330 128.44)", "oklch(0.721 0.0330 128.44)", "oklch(0.836 0.0330 128.44)", "oklch(0.950 0.0330 128.44)"]
+      },
+      "daylight-tab": {
+        "role": "neutral",
+        "displayName": "Daylight crate divider",
+        "tonalRamp": ["oklch(0.150 0.0363 126.61)", "oklch(0.264 0.0363 126.61)", "oklch(0.379 0.0363 126.61)", "oklch(0.493 0.0363 126.61)", "oklch(0.607 0.0363 126.61)", "oklch(0.721 0.0363 126.61)", "oklch(0.836 0.0363 126.61)", "oklch(0.950 0.0363 126.61)"]
+      },
+      "daylight-tab-ink": {
+        "role": "neutral",
+        "displayName": "Daylight divider lettering",
+        "tonalRamp": ["oklch(0.150 0.0429 135.03)", "oklch(0.264 0.0429 135.03)", "oklch(0.379 0.0429 135.03)", "oklch(0.493 0.0429 135.03)", "oklch(0.607 0.0429 135.03)", "oklch(0.721 0.0429 135.03)", "oklch(0.836 0.0429 135.03)", "oklch(0.950 0.0429 135.03)"]
+      },
+      "daylight-arm": {
+        "role": "neutral",
+        "displayName": "Daylight tonearm",
+        "tonalRamp": ["oklch(0.150 0.0341 127.32)", "oklch(0.264 0.0341 127.32)", "oklch(0.379 0.0341 127.32)", "oklch(0.493 0.0341 127.32)", "oklch(0.607 0.0341 127.32)", "oklch(0.721 0.0341 127.32)", "oklch(0.836 0.0341 127.32)", "oklch(0.950 0.0341 127.32)"]
+      },
+      "after-hours-bg": {
+        "role": "neutral",
+        "displayName": "Charcoal olive",
+        "tonalRamp": ["oklch(0.150 0.0086 137.82)", "oklch(0.264 0.0086 137.82)", "oklch(0.379 0.0086 137.82)", "oklch(0.493 0.0086 137.82)", "oklch(0.607 0.0086 137.82)", "oklch(0.721 0.0086 137.82)", "oklch(0.836 0.0086 137.82)", "oklch(0.950 0.0086 137.82)"]
+      },
+      "after-hours-ink": {
+        "role": "neutral",
+        "displayName": "After-hours pale ink",
+        "tonalRamp": ["oklch(0.150 0.0121 116.81)", "oklch(0.264 0.0121 116.81)", "oklch(0.379 0.0121 116.81)", "oklch(0.493 0.0121 116.81)", "oklch(0.607 0.0121 116.81)", "oklch(0.721 0.0121 116.81)", "oklch(0.836 0.0121 116.81)", "oklch(0.950 0.0121 116.81)"]
+      },
+      "after-hours-muted": {
+        "role": "neutral",
+        "displayName": "After-hours quiet ink",
+        "tonalRamp": ["oklch(0.150 0.0220 124.76)", "oklch(0.264 0.0220 124.76)", "oklch(0.379 0.0220 124.76)", "oklch(0.493 0.0220 124.76)", "oklch(0.607 0.0220 124.76)", "oklch(0.721 0.0220 124.76)", "oklch(0.836 0.0220 124.76)", "oklch(0.950 0.0220 124.76)"]
+      },
+      "after-hours-line": {
+        "role": "neutral",
+        "displayName": "After-hours divider",
+        "tonalRamp": ["oklch(0.150 0.0231 130.57)", "oklch(0.264 0.0231 130.57)", "oklch(0.379 0.0231 130.57)", "oklch(0.493 0.0231 130.57)", "oklch(0.607 0.0231 130.57)", "oklch(0.721 0.0231 130.57)", "oklch(0.836 0.0231 130.57)", "oklch(0.950 0.0231 130.57)"]
+      },
+      "after-hours-red": {
+        "role": "primary",
+        "displayName": "After-hours soft red",
+        "tonalRamp": ["oklch(0.150 0.1257 25.28)", "oklch(0.264 0.1257 25.28)", "oklch(0.379 0.1257 25.28)", "oklch(0.493 0.1257 25.28)", "oklch(0.607 0.1257 25.28)", "oklch(0.721 0.1257 25.28)", "oklch(0.836 0.1257 25.28)", "oklch(0.950 0.1257 25.28)"]
+      },
+      "after-hours-panel": {
+        "role": "neutral",
+        "displayName": "After-hours inset surface",
+        "tonalRamp": ["oklch(0.150 0.0193 132.84)", "oklch(0.264 0.0193 132.84)", "oklch(0.379 0.0193 132.84)", "oklch(0.493 0.0193 132.84)", "oklch(0.607 0.0193 132.84)", "oklch(0.721 0.0193 132.84)", "oklch(0.836 0.0193 132.84)", "oklch(0.950 0.0193 132.84)"]
+      },
+      "after-hours-button-bg": {
+        "role": "primary",
+        "displayName": "After-hours coral action",
+        "tonalRamp": ["oklch(0.150 0.1331 26.45)", "oklch(0.264 0.1331 26.45)", "oklch(0.379 0.1331 26.45)", "oklch(0.493 0.1331 26.45)", "oklch(0.607 0.1331 26.45)", "oklch(0.721 0.1331 26.45)", "oklch(0.836 0.1331 26.45)", "oklch(0.950 0.1331 26.45)"]
+      },
+      "after-hours-button-ink": {
+        "role": "neutral",
+        "displayName": "After-hours button ink",
+        "tonalRamp": ["oklch(0.150 0.0132 61.94)", "oklch(0.264 0.0132 61.94)", "oklch(0.379 0.0132 61.94)", "oklch(0.493 0.0132 61.94)", "oklch(0.607 0.0132 61.94)", "oklch(0.721 0.0132 61.94)", "oklch(0.836 0.0132 61.94)", "oklch(0.950 0.0132 61.94)"]
+      },
+      "after-hours-deck": {
+        "role": "neutral",
+        "displayName": "After-hours olive deck",
+        "tonalRamp": ["oklch(0.150 0.0245 133.45)", "oklch(0.264 0.0245 133.45)", "oklch(0.379 0.0245 133.45)", "oklch(0.493 0.0245 133.45)", "oklch(0.607 0.0245 133.45)", "oklch(0.721 0.0245 133.45)", "oklch(0.836 0.0245 133.45)", "oklch(0.950 0.0245 133.45)"]
+      },
+      "after-hours-deck-edge": {
+        "role": "neutral",
+        "displayName": "After-hours deck edge",
+        "tonalRamp": ["oklch(0.150 0.0171 133.87)", "oklch(0.264 0.0171 133.87)", "oklch(0.379 0.0171 133.87)", "oklch(0.493 0.0171 133.87)", "oklch(0.607 0.0171 133.87)", "oklch(0.721 0.0171 133.87)", "oklch(0.836 0.0171 133.87)", "oklch(0.950 0.0171 133.87)"]
+      },
+      "after-hours-deck-ink": {
+        "role": "neutral",
+        "displayName": "After-hours deck lettering",
+        "tonalRamp": ["oklch(0.150 0.0261 126.61)", "oklch(0.264 0.0261 126.61)", "oklch(0.379 0.0261 126.61)", "oklch(0.493 0.0261 126.61)", "oklch(0.607 0.0261 126.61)", "oklch(0.721 0.0261 126.61)", "oklch(0.836 0.0261 126.61)", "oklch(0.950 0.0261 126.61)"]
+      },
+      "after-hours-tab": {
+        "role": "neutral",
+        "displayName": "After-hours crate divider",
+        "tonalRamp": ["oklch(0.150 0.0475 131.36)", "oklch(0.264 0.0475 131.36)", "oklch(0.379 0.0475 131.36)", "oklch(0.493 0.0475 131.36)", "oklch(0.607 0.0475 131.36)", "oklch(0.721 0.0475 131.36)", "oklch(0.836 0.0475 131.36)", "oklch(0.950 0.0475 131.36)"]
+      },
+      "after-hours-tab-ink": {
+        "role": "neutral",
+        "displayName": "After-hours divider white",
+        "tonalRamp": ["oklch(0.150 0.0000 0.00)", "oklch(0.264 0.0000 0.00)", "oklch(0.379 0.0000 0.00)", "oklch(0.493 0.0000 0.00)", "oklch(0.607 0.0000 0.00)", "oklch(0.721 0.0000 0.00)", "oklch(0.836 0.0000 0.00)", "oklch(0.950 0.0000 0.00)"]
+      },
+      "after-hours-arm": {
+        "role": "neutral",
+        "displayName": "After-hours tonearm",
+        "tonalRamp": ["oklch(0.150 0.0275 123.54)", "oklch(0.264 0.0275 123.54)", "oklch(0.379 0.0275 123.54)", "oklch(0.493 0.0275 123.54)", "oklch(0.607 0.0275 123.54)", "oklch(0.721 0.0275 123.54)", "oklch(0.836 0.0275 123.54)", "oklch(0.950 0.0275 123.54)"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Listening-crate headline", "purpose": "Phone opening; 33px at ≤350px, 37px from 700px, 49px from 960px. The system family is shared by every UI role." },
+      "headline": { "displayName": "Section heading", "purpose": "Collection and section hierarchy; individual context overrides remain in source." },
+      "title": { "displayName": "Record title", "purpose": "Wrapping, linked album names." },
+      "body": { "displayName": "Supporting prose", "purpose": "Introductions, availability explanations, and notice text." },
+      "label": { "displayName": "Quiet metadata", "purpose": "Record metadata; supporting UI ranges from 11px to 13px." }
+    },
+    "shadows": [
+      { "name": "deck", "value": "0 5px 0 var(--deck-edge), 0 14px 22px var(--shadow)", "purpose": "Hard deck edge and ambient lift below 960px." },
+      { "name": "deck-desktop", "value": "0 7px 0 var(--deck-edge), 0 20px 34px var(--shadow)", "purpose": "Larger physical turntable from 960px." },
+      { "name": "sleeve", "value": "5px 9px 13px #12210e45", "purpose": "Tilted real sleeve above the platter." },
+      { "name": "rating-sticker", "value": "2px 3px 5px #34140d22", "purpose": "Small lift for the red/white rating sticker." },
+      { "name": "detail-cover", "value": "5px 9px 20px var(--shadow)", "purpose": "Record-detail cover only." },
+      { "name": "sync-panel", "value": "0 10px 24px var(--shadow)", "purpose": "Open sync popover above page content." }
+    ],
+    "motion": [
+      { "name": "sleeve-hover", "value": "transform 180ms ease-out", "purpose": "rotate(-6deg) becomes rotate(-3deg) translateY(-3px) on deck hover; transition is removed for reduced motion." },
+      { "name": "loading-indicator", "value": "spin .8s linear infinite", "purpose": "Loading indicator only, not vinyl; animation is removed for reduced motion." }
+    ],
+    "breakpoints": [
+      { "name": "narrow-phone", "value": "350px" },
+      { "name": "centered-deck-start", "value": "560px" },
+      { "name": "centered-deck-end", "value": "699px" },
+      { "name": "two-column", "value": "700px" },
+      { "name": "desktop", "value": "960px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary action",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Theme-bound primary action; after-hours colors map to button-primary-dark without changing geometry.",
+      "html": "<button class=\"ds-primary\" type=\"button\">Listen to the playlist</button>",
+      "css": ".ds-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 16px; border: 1px solid var(--button-bg, #bd292e); border-radius: 4px; background: var(--button-bg, #bd292e); color: var(--button-ink, #fff); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 13px; font-weight: 650; cursor: pointer; } .ds-primary:hover { filter: brightness(.92); } .ds-primary:focus-visible { outline: 3px solid var(--red, #bd292e); outline-offset: 5px; } .ds-primary:disabled { opacity: .55; cursor: not-allowed; }"
+    },
+    {
+      "name": "Secondary action",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Outlined utility action; a tonal panel fill appears on hover.",
+      "html": "<button class=\"ds-secondary\" type=\"button\">Sync now</button>",
+      "css": ".ds-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 16px; border: 1px solid var(--line, #cbd0c5); border-radius: 4px; background: transparent; color: var(--ink, #272d26); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 13px; font-weight: 650; cursor: pointer; } .ds-secondary:hover { background: var(--panel, #e6e9e0); } .ds-secondary:focus-visible { outline: 3px solid var(--red, #bd292e); outline-offset: 5px; } .ds-secondary:disabled { opacity: .55; cursor: not-allowed; }"
+    },
+    {
+      "name": "Saved-review search",
+      "kind": "input",
+      "refersTo": "search-field",
+      "description": "Inset 16px search field; local filtering is separate from the online archive submission.",
+      "html": "<input class=\"ds-search\" type=\"search\" aria-label=\"Search saved highlights\" placeholder=\"Artist, album, or track\" autocomplete=\"off\">",
+      "css": ".ds-search { min-width: 0; min-height: 48px; padding: 12px; border: 1px solid var(--line, #cbd0c5); border-radius: 4px; background: var(--panel, #e6e9e0); color: var(--ink, #272d26); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 16px; } .ds-search::placeholder { color: var(--muted, #62695e); opacity: 1; } .ds-search:focus-visible { outline: 3px solid var(--red, #bd292e); outline-offset: 5px; }"
+    },
+    {
+      "name": "Primary navigation",
+      "kind": "nav",
+      "description": "In-flow specimen of the phone navigation; production fixes it to the bottom, moving it into the header at 960px.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Primary navigation\"><a href=\"#highlights\" aria-current=\"page\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg><span>Highlights</span></a><a href=\"#search\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"10\" cy=\"10\" r=\"6\"/><path d=\"m15 15 6 6\"/></svg><span>Search</span></a><a href=\"#playlist\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 5h16M4 10h16M4 15h8M4 20h8m5-6 5 3-5 3Z\"/></svg><span>Playlist</span></a></nav>",
+      "css": ".ds-nav { display: flex; justify-content: space-around; min-height: 70px; padding: 6px 10px; border-top: 1px solid var(--line, #cbd0c5); background: var(--bg, #f3f4ef); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; } .ds-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 44px; min-width: 80px; color: var(--muted, #62695e); font-size: 11px; font-weight: 600; text-decoration: none; } .ds-nav a[aria-current='page'] { color: var(--red, #bd292e); } .ds-nav a:hover { color: var(--ink, #272d26); } .ds-nav a:focus-visible { outline: 3px solid var(--red, #bd292e); outline-offset: 5px; } .ds-nav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }"
+    },
+    {
+      "name": "Theme picker",
+      "kind": "custom",
+      "description": "Labeled sun/moon controls with an inverted selected state; application logic owns persistence.",
+      "html": "<div class=\"ds-theme\" role=\"group\" aria-label=\"Color mode\"><button type=\"button\" aria-label=\"Light mode\" aria-pressed=\"true\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5\"/></svg></button><button type=\"button\" aria-label=\"Dark mode\" aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z\"/></svg></button></div>",
+      "css": ".ds-theme { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line, #cbd0c5); border-radius: 99px; } .ds-theme button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; color: var(--muted, #62695e); background: transparent; cursor: pointer; } .ds-theme button[aria-pressed='true'] { background: var(--ink, #272d26); color: var(--bg, #f3f4ef); } .ds-theme button:not([aria-pressed='true']):hover { background: var(--panel, #e6e9e0); color: var(--ink, #272d26); } .ds-theme button:focus-visible { outline: 3px solid var(--red, #bd292e); outline-offset: 5px; } .ds-theme svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }"
+    },
+    {
+      "name": "Crate divider label",
+      "kind": "chip",
+      "description": "Noninteractive editorial tab, not a filter chip. The fallback says Featured record until source selection is known.",
+      "html": "<span class=\"ds-divider\">Featured record</span>",
+      "css": ".ds-divider { display: inline-block; padding: 10px 15px 20px; border-radius: 5px 5px 0 0; transform: rotate(-4deg); background: var(--tab, #bcc7ae); color: var(--tab-ink, #34432c); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 11px; font-weight: 750; }"
+    },
+    {
+      "name": "Empty-state panel",
+      "kind": "card",
+      "refersTo": "notice-card",
+      "description": "The tonal surface shared by empty, notice, and loading states; ordinary album listings do not use this box.",
+      "html": "<section class=\"ds-notice\"><h2>No highlights saved on this device yet</h2><p>Connect to the internet once to load highlights for this device.</p></section>",
+      "css": ".ds-notice { padding: 24px; background: var(--panel, #e6e9e0); color: var(--ink, #272d26); border: 1px solid var(--line, #cbd0c5); border-radius: 5px; margin: 16px 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; } .ds-notice h2 { margin: 0 0 12px; font-size: 20px; font-weight: 700; line-height: 1.2; letter-spacing: -.025em; overflow-wrap: anywhere; text-wrap: balance; } .ds-notice p { margin: 8px 0; color: var(--muted, #62695e); font-size: 14px; line-height: 1.65; max-width: 70ch; }"
+    },
+    {
+      "name": "Rating sticker",
+      "kind": "custom",
+      "description": "White rating on fixed record red in both themes; this specimen uses an illustrative score, not a stored review.",
+      "html": "<span class=\"ds-rating\" aria-label=\"Rated 8 out of 10\">8<small>/10</small></span>",
+      "css": ".ds-rating { display: flex; align-items: baseline; justify-content: center; padding-top: 10px; width: 48px; height: 48px; border-radius: 50%; color: #fff; background: #be252b; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 24px; font-weight: 750; transform: rotate(9deg); box-shadow: 2px 3px 5px #34140d22; } .ds-rating small { font-size: 10px; margin-top: 7px; }"
+    },
+    {
+      "name": "Featured turntable",
+      "kind": "custom",
+      "description": "Phone-size signature geometry in its real cover-unavailable state; source artwork replaces the fallback in the app. It links to record detail, never playback.",
+      "html": "<a class=\"ds-deck\" href=\"#record\" aria-label=\"View featured record\"><span class=\"ds-platter\" aria-hidden=\"true\"><span class=\"ds-label\"></span></span><span class=\"ds-sleeve\"><span class=\"ds-cover\"><span class=\"ds-fallback\">Cover unavailable</span></span></span><span class=\"ds-arm\" aria-hidden=\"true\"></span><span class=\"ds-deck-name\">PLATTENTESTS · THE LISTENING CRATE</span><span class=\"ds-speed\">33⅓ RPM</span></a>",
+      "css": ".ds-deck { display: block; position: relative; width: 100%; aspect-ratio: 1.3; border: 1px solid var(--deck-edge, #a4ac99); border-radius: 7px; background: var(--deck, #d3d8cc); box-shadow: 0 5px 0 var(--deck-edge, #a4ac99), 0 14px 22px var(--shadow, #24311b30); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; } .ds-platter { position: absolute; width: 59%; aspect-ratio: 1; left: 29%; top: 11%; border-radius: 50%; border: 5px solid #171817; background: repeating-radial-gradient(circle, #252625 0 1px, #141514 2px 4px); } .ds-label { position: absolute; inset: 34%; border: 1px solid #cd5953; border-radius: 50%; background: #a93030; } .ds-label::after { content: ''; position: absolute; inset: 43%; border-radius: 50%; background: #d9dccf; } .ds-sleeve { position: absolute; z-index: 2; width: 53%; left: 5%; top: 15%; transform: rotate(-6deg); transition: transform 180ms ease-out; box-shadow: 5px 9px 13px #12210e45; } .ds-deck:hover .ds-sleeve { transform: rotate(-3deg) translateY(-3px); } .ds-deck:focus-visible { outline: 3px solid var(--red, #bd292e); outline-offset: 5px; } .ds-cover { display: block; position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; background: var(--panel, #e6e9e0); } .ds-fallback { display: grid; place-items: center; height: 100%; padding: 12px; text-align: center; font-size: 12px; color: var(--muted, #62695e); } .ds-arm { position: absolute; top: 19%; right: 7%; width: 12px; height: 53%; border-right: 5px solid var(--arm, #848e78); border-radius: 0 0 9px 0; transform: rotate(13deg); transform-origin: top; } .ds-arm::before { content: ''; position: absolute; top: -9px; left: 0; width: 22px; height: 22px; border: 5px solid var(--arm, #848e78); border-radius: 50%; background: var(--deck, #d3d8cc); } .ds-arm::after { content: ''; position: absolute; bottom: -6px; right: -9px; width: 15px; height: 23px; background: #d6d5ca; transform: rotate(19deg); box-shadow: inset 0 -5px #a5282a; } .ds-deck-name { position: absolute; bottom: 8%; left: 7%; color: var(--deck-ink, #424b38); font-size: 7px; letter-spacing: .06em; font-weight: 600; } .ds-speed { position: absolute; bottom: 8%; right: 8%; color: var(--deck-ink, #424b38); font-size: 9px; } .ds-speed::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 8px; background: #bb3732; border-radius: 50%; } @media (prefers-reduced-motion: reduce) { .ds-sleeve { transition: none; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Listening Crate",
+    "overview": "The user-approved Record Crate + Listening Room combination makes discovery\ntactile without turning the app into a dashboard. Real album sleeves sit over\ngrooved vinyl and a matte turntable; mineral sage by day becomes charcoal olive\nafter hours. Red retains the Plattentests identity and directs attention.\n\nThis records the implemented PWA in `web/`, not the legacy `webui/` or the\nstandalone concept previews. Ground truth is `web/styles.css`, `web/index.html`,\nand `web/js/{app,records,theme}.js`. The five-part direction comment retains the\nuser-pinned combination and original exploration seed `a35cd6ae`.",
+    "keyCharacteristics": [
+      "Real source artwork leads; physical depth supports the record, not every container.",
+      "One system font, confident headings, restrained metadata, and red actions.",
+      "Phone-first browsing with explicit light/dark controls and honest availability states."
+    ],
+    "rules": [
+      {
+        "name": "The Sticker Ink Rule",
+        "body": "The featured rating sticker stays red with white\nnumerals in both modes; it must not inherit the after-hours action colors.",
+        "section": "colors"
+      },
+      {
+        "name": "The Material Depth Rule",
+        "body": "Shadows describe the deck edge, lifted sleeve,\nrating sticker, detail cover, or open sync panel; ordinary record listings stay\nflat and unboxed.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** retain real sleeves over vinyl and the original red/white rating sticker in both modes.",
+      "**Do** preserve readable phone headings, visible focus, and comfortable touch targets.",
+      "**Do** distinguish source editorial selection, saved reviews, memory-only data, and online listening.",
+      "**Do** keep the player outside the rerendered page content and retain the direct Spotify link."
+    ],
+    "donts": [
+      "**Don't** turn the turntable into a playback control or present a fallback as the source's record of the week.",
+      "**Don't** replace real content with concept-preview samples or carry simulated storage claims into the PWA.",
+      "**Don't** promise offline artwork, archive search, playback, or playlist creation.",
+      "**Don't** blanket-ban the illustration's native grooves, shadows, or tonearm border, or suppress its detector warnings."
+    ]
+  }
+}

@@ -12,6 +12,18 @@ permissions:
   contents: read
 
 jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    needs: [web, golangci, container-build]
+    if: always()
+    steps:
+      - name: Require all validation jobs
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$JOB_RESULTS" | jq -e 'all(.[]; .result == "success")'
+
   web:
     name: PWA tests and build
     runs-on: ubuntu-latest

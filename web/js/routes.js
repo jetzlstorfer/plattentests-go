@@ -1,7 +1,7 @@
-export const routes = ["highlights", "search", "playlist"];
+export const routes = ["highlights", "search", "playlist", "record"];
 
 export function routeFromHash(hash) {
-  const candidate = String(hash || "").replace(/^#/, "");
+  const candidate = String(hash || "").replace(/^#/, "").split("?")[0];
   return routes.includes(candidate) ? candidate : "highlights";
 }
 

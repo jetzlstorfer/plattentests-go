@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#111827">
+    <meta name="theme-color" content="#f3f4ef">
     <meta name="description" content="Weekly album highlights and standout tracks from Plattentests.de.">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
@@ -14,18 +14,29 @@
   </head>
   <body>
     <!--
-      THESIS: Returning visitors see saved weekly highlights before network sync; no cold API start blocks browsing.
-      OWN-WORLD: Plattentests red, charcoal, and white; system UI; compact review rows; fixed mobile navigation.
-      STORY: Browse this week offline, search the archive online, and sign in only to request a Spotify playlist.
-      FIRST VIEWPORT: Brand and sync state at top, weekly heading and records below, bottom navigation pinned on phones.
-      FORM: Phone-first editorial list within the existing Plattentests identity; the approved specification fixes the composition.
+      THESIS: A weekly listening crate, not a dashboard. Saved reviews open before network sync.
+      OWN-WORLD: Mineral sage by day, charcoal olive at night; red ink, tilted sleeves, vinyl grooves and a physical tonearm.
+      STORY: Discover the source's record of the week, browse real covers and tracks, then listen on Spotify.
+      FIRST VIEWPORT: Intro and featured album beside a turntable with the real sleeve on top; stacked on phones.
+      FORM: User-pinned combination of The Record Crate and Listening Room, original seed a35cd6ae. Real source content replaces every sample.
     -->
     <a class="skip-link" href="#app">Skip to content</a>
     <header class="app-header">
       <a class="brand" href="#highlights" aria-label="Plattentests home">
-        <span class="brand-mark" aria-hidden="true">pt</span>
+        <span class="brand-mark" aria-hidden="true"></span>
         <span>Plattentests</span>
       </a>
+      <div class="theme-picker" role="group" aria-label="Color mode">
+        <button type="button" data-color-mode="light" aria-label="Light mode" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        </button>
+        <button type="button" data-color-mode="dark" aria-label="Dark mode" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/></svg>
+        </button>
+      </div>
+    </header>
+    <div class="status-bar">
+      <span>Good records. Every week.</span>
       <details class="sync-menu" id="sync-menu">
         <summary aria-label="Data and sync status">
           <span class="status-dot" aria-hidden="true"></span>
@@ -37,19 +48,27 @@
           <button class="button button-secondary" id="sync-now" type="button">Sync now</button>
         </div>
       </details>
-    </header>
+    </div>
 
     <main id="app" tabindex="-1">
-      <section class="loading-card">
-        <span class="loader" aria-hidden="true"></span>
-        <p>Opening saved highlights…</p>
-      </section>
+      <div id="page-content">
+        <section class="loading-card">
+          <span class="loader" aria-hidden="true"></span>
+          <p>Opening saved highlights…</p>
+        </section>
+      </div>
+      <section id="spotify-preview" class="spotify-preview" aria-label="Spotify playlist preview" hidden></section>
+      <div id="playlist-controls"></div>
+      <footer class="app-footer">
+        <p>An independent fan project. Reviews and cover art from <a href="https://www.plattentests.de/" target="_blank" rel="noopener noreferrer">Plattentests.de</a>.</p>
+        <p>Saved reviews and tracks work offline. Cover art and Spotify need an internet connection.</p>
+      </footer>
     </main>
 
     <nav class="bottom-nav" aria-label="Primary navigation">
-      <a href="#highlights" data-route="highlights"><span aria-hidden="true">♫</span><span>Highlights</span></a>
-      <a href="#search" data-route="search"><span aria-hidden="true">⌕</span><span>Search</span></a>
-      <a href="#playlist" data-route="playlist"><span aria-hidden="true">▤</span><span>Playlist</span></a>
+      <a href="#highlights" data-route="highlights"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg><span>Highlights</span></a>
+      <a href="#search" data-route="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><span>Search</span></a>
+      <a href="#playlist" data-route="playlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h8M4 20h8m5-6 5 3-5 3Z"/></svg><span>Playlist</span></a>
     </nav>
   </body>
 </html>
