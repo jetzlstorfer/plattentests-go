@@ -1,12 +1,16 @@
 import { clearPendingRunKey, getPendingRunKey, readLocalState, saveRun, saveSnapshot } from "./database.js";
 import { isAuthRedirectHash, routeFromHash } from "./routes.js";
 import { deriveStatus } from "./status.js";
+import { normalizeRecord, safeExternalURL, spotifyPlaylistURLs, weeklySelection } from "./records.js";
+import { initializeTheme } from "./theme.js";
 
 const config = globalThis.APP_CONFIG || {};
 const apiBaseUrl = String(config.apiBaseUrl || "").replace(/\/+$/, "");
 const snapshotBaseUrl = String(config.snapshotBaseUrl || "").replace(/\/+$/, "");
 const freshnessMs = 24 * 60 * 60 * 1000;
-const app = document.querySelector("#app");
+const app = document.querySelector("#page-content");
+const playlistControls = document.querySelector("#playlist-controls");
+const spotifyPreview = document.querySelector("#spotify-preview");
 const statusLabel = document.querySelector("#status-label");
 const statusMenu = document.querySelector("#sync-menu");
 const syncDetails = document.querySelector("#sync-details");
@@ -32,6 +36,7 @@ const state = {
   runError: "",
   creatingTarget: ""
 };
+let selectedRecord;
 let syncInFlight;
 let pollInFlight;
 let pollingRunId;
@@ -44,15 +49,6 @@ function prettyDate(value) {
   if (!value) return "unknown";
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? "unknown" : parsed.toLocaleString();
-}
-
-function safeExternalURL(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" ? url.href : "";
-  } catch {
-    return "";
-  }
 }
 
 function validPlaylistRun(run) {
@@ -119,57 +115,59 @@ function createEmpty(title, description, buttonText, action) {
   return card;
 }
 
-function normalizeRecord(record) {
-  return {
-    band: record.band ?? record.Band ?? "",
-    name: record.recordName ?? record.Recordname ?? "",
-    link: record.link ?? record.Link ?? "",
-    image: record.image ?? record.Image ?? "",
-    score: record.score ?? record.Score,
-    releaseDate: record.releaseDate ?? record.ReleaseDate ?? "",
-    description: record.description ?? record.Description ?? "",
-    tracks: (record.tracks ?? record.Tracks ?? []).map((track) => ({
-      name: track.name ?? track.trackname ?? track.Trackname ?? "",
-      highlight: track.isHighlight ?? track.IsHighlight ?? false,
-      found: track.found ?? track.Found ?? false
-    }))
-  };
+function recordLink(source, className, text) {
+  const record = normalizeRecord(source);
+  const link = makeElement("a", className, text);
+  link.href = `#record?id=${encodeURIComponent(record.link)}`;
+  link.addEventListener("click", () => { selectedRecord = source; });
+  return link;
+}
+
+function createCover(record, eager = false) {
+  const cover = makeElement("span", "cover");
+  const fallback = makeElement("span", "cover-fallback", "Cover unavailable");
+  cover.append(fallback);
+  const url = safeExternalURL(record.image);
+  if (url) {
+    const image = makeElement("img");
+    image.alt = `${record.band} — ${record.name} cover`;
+    image.loading = eager ? "eager" : "lazy";
+    image.decoding = "async";
+    image.addEventListener("load", () => { fallback.hidden = true; });
+    image.addEventListener("error", () => {
+      image.hidden = true;
+      fallback.hidden = false;
+    });
+    image.src = url;
+    cover.append(image);
+  }
+  return cover;
+}
+
+function createScore(record, className = "score") {
+  if (!Number.isFinite(Number(record.score)) || !record.score) return makeElement("span");
+  const score = makeElement("span", className, String(record.score));
+  score.append(makeElement("small", "", "/10"));
+  score.setAttribute("aria-label", `Rated ${record.score} out of 10`);
+  return score;
 }
 
 function createRecordCard(source) {
   const record = normalizeRecord(source);
   const card = makeElement("article", "record-card");
-  const imageURL = safeExternalURL(record.image);
-  if (imageURL) {
-    const image = makeElement("img", "cover");
-    image.src = imageURL;
-    image.alt = "";
-    image.loading = "lazy";
-    image.decoding = "async";
-    image.onerror = () => image.removeAttribute("src");
-    card.append(image);
-  } else {
-    card.append(makeElement("div", "cover"));
-  }
-
+  const art = recordLink(source, "record-art");
+  art.setAttribute("aria-label", `View ${record.band} — ${record.name}`);
+  art.append(createCover(record), createScore(record));
+  card.append(art);
   const info = makeElement("div", "record-info");
   info.append(makeElement("p", "record-artist", record.band));
-  const linkURL = safeExternalURL(record.link);
-  const title = linkURL ? makeElement("a", "record-title", record.name) : makeElement("span", "record-title", record.name);
-  if (linkURL) {
-    title.href = linkURL;
-    title.target = "_blank";
-    title.rel = "noopener noreferrer";
-  }
-  info.append(title);
-  const meta = [record.releaseDate, Number.isFinite(Number(record.score)) && record.score ? `${record.score}/10` : ""].filter(Boolean).join(" · ");
-  if (meta) info.append(makeElement("p", "record-meta", meta));
-  card.append(info);
-
+  info.append(recordLink(source, "record-title", record.name));
   const tracks = record.tracks.filter((track) => track.highlight);
+  info.append(makeElement("p", "record-meta", `${tracks.length} highlighted tracks${record.releaseDate ? ` · ${record.releaseDate}` : ""}`));
+  card.append(info);
   if (tracks.length) {
     const trackList = makeElement("div", "track-list");
-    for (const track of tracks) trackList.append(makeElement("span", "track-chip", track.name));
+    for (const track of tracks) trackList.append(makeElement("span", "", track.name));
     card.append(trackList);
   }
   return card;
@@ -182,8 +180,8 @@ function createRecordList(records) {
 }
 
 function renderHighlights() {
-  app.append(createHero("Album highlights", state.snapshot ? `${state.snapshot.records.length} records · Reviews and standout tracks` : "A saved snapshot is shown here when available."));
   if (!state.snapshot) {
+    app.append(createHero("Your weekly listening crate.", "Album reviews and standout tracks from Plattentests.de."));
     const loadHint = "Load the latest shared snapshot. It will be saved here for future offline visits.";
     app.append(createEmpty(
       "No highlights saved on this device yet",
@@ -193,8 +191,124 @@ function renderHighlights() {
     ));
     return;
   }
-  const records = [...state.snapshot.records].sort((a, b) => Number(b.score || 0) - Number(a.score || 0));
-  app.append(createRecordList(records));
+  const selection = weeklySelection(state.snapshot.records);
+  const record = normalizeRecord(selection.featured);
+  const opening = makeElement("section", "combined-opening");
+  const intro = createHero("Good records.\nNew discoveries.", "The week's reviews, the tracks that stay with you. Selected by Plattentests.de.");
+  intro.classList.add("combined-intro");
+  const stack = makeElement("div", "featured-stack");
+  stack.append(makeElement("span", "deck-tab", selection.label));
+  const deck = recordLink(selection.featured, "record-deck");
+  deck.setAttribute("aria-label", `View ${selection.label.toLowerCase()}: ${record.band} — ${record.name}`);
+  const platter = makeElement("span", "deck-platter");
+  platter.setAttribute("aria-hidden", "true");
+  platter.append(makeElement("span", "vinyl-label"));
+  const sleeve = makeElement("span", "deck-cover");
+  sleeve.append(createCover(record, true));
+  const arm = makeElement("span", "deck-arm");
+  arm.setAttribute("aria-hidden", "true");
+  deck.append(platter, sleeve, createScore(record, "round-score"), arm,
+    makeElement("span", "deck-name", "PLATTENTESTS · THE LISTENING CRATE"),
+    makeElement("span", "deck-speed", "33⅓ RPM"));
+  stack.append(deck);
+  const album = makeElement("div", "combined-album");
+  album.append(makeElement("h2", "", record.band), makeElement("p", "", record.name));
+  const highlights = record.tracks.filter((track) => track.highlight);
+  const trackline = makeElement("p", "featured-trackline");
+  trackline.append(makeElement("strong", "", "Standout tracks"));
+  for (const track of highlights) trackline.append(makeElement("span", "", track.name));
+  album.append(trackline, recordLink(selection.featured, "text-link", "Explore the record →"));
+  const action = makeElement("div", "combined-action");
+  const count = selection.records.reduce((total, item) => total + normalizeRecord(item).tracks.filter((track) => track.highlight).length, 0);
+  action.append(makeElement("p", "session-summary", `${selection.records.length} records · ${count} highlighted tracks`));
+  const listen = makeElement("a", "button button-primary", "Listen to the playlist");
+  listen.href = "#playlist";
+  action.append(listen, makeElement("p", "fineprint", state.saved
+    ? "Reviews saved on your device. Listening on Spotify, online."
+    : "Reviews loaded, not saved on this device. Listening on Spotify, online."));
+  opening.append(intro, stack, album, action);
+  const collection = makeElement("section", "collection");
+  const heading = makeElement("div", "section-title");
+  heading.append(makeElement("h2", "", "This week's crate"), makeElement("span", "", state.snapshot.weekId));
+  collection.append(heading, createRecordList(selection.records));
+  app.append(opening, collection);
+}
+
+function renderRecord() {
+  const id = new URLSearchParams(location.hash.split("?")[1] || "").get("id");
+  const source = state.snapshot?.records.find((record) => normalizeRecord(record).link === id) ||
+    (selectedRecord && normalizeRecord(selectedRecord).link === id ? selectedRecord : null);
+  const back = makeElement("a", "text-link", "← Back to highlights");
+  back.href = "#highlights";
+  app.append(back);
+  if (!source) {
+    app.append(createEmpty("This record is not saved", "Open a record from your weekly highlights or search the archive while online.", "", null));
+    return;
+  }
+  const record = normalizeRecord(source);
+  const detail = makeElement("article", "record-detail");
+  detail.append(createCover(record, true));
+  const info = makeElement("div");
+  info.append(makeElement("p", "record-artist", record.band), makeElement("h1", "", record.name));
+  info.append(makeElement("p", "record-meta", [record.releaseDate, record.score ? `${record.score}/10` : ""].filter(Boolean).join(" · ")));
+  if (record.headline) info.append(makeElement("h2", "", record.headline));
+  const review = safeExternalURL(record.link);
+  if (review) {
+    const link = makeElement("a", "text-link", "Read the review on Plattentests.de ↗");
+    link.href = review;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    info.append(link);
+  }
+  info.append(makeElement("h2", "", "On the record"));
+  const tracks = makeElement("ol", "record-tracks");
+  for (const track of record.tracks) {
+    const row = makeElement("li", track.highlight ? "highlight-track" : "", track.name);
+    if (track.highlight) row.append(makeElement("span", "", "Highlight"));
+    tracks.append(row);
+  }
+  info.append(tracks);
+  detail.append(info);
+  app.append(detail);
+}
+
+function updateSpotifyPreview() {
+  const visible = state.route === "highlights" || state.route === "playlist";
+  spotifyPreview.hidden = !visible;
+  const urls = spotifyPlaylistURLs(config.spotifyPlaylistId);
+  const mode = !visible ? "hidden" : !urls ? "unconfigured" : navigator.onLine ? "online" : "offline";
+  if (spotifyPreview.dataset.mode === mode) return;
+  spotifyPreview.dataset.mode = mode;
+  spotifyPreview.replaceChildren();
+  if (!visible) return;
+  const copy = makeElement("div", "spotify-copy");
+  copy.append(makeElement("h2", "", "From the crate.\nInto your ears."));
+  copy.append(makeElement("p", "", "The weekly highlights, together on Spotify. Press play for a preview or open the full playlist."));
+  if (urls) {
+    const link = makeElement("a", "text-link", "Open playlist on Spotify ↗");
+    link.href = urls.link;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    copy.append(link);
+  }
+  copy.append(makeElement("p", "fineprint", "Spotify loads directly from Spotify, not from your saved snapshot. The playlist can update separately from the reviews."));
+  spotifyPreview.append(copy);
+  if (mode === "online") {
+    const frame = makeElement("iframe", "spotify-player");
+    frame.src = urls.embed;
+    frame.title = "Plattentests weekly highlights on Spotify";
+    frame.width = "100%";
+    frame.height = "352";
+    frame.loading = "lazy";
+    frame.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
+    spotifyPreview.append(frame);
+  } else {
+    const placeholder = makeElement("div", "spotify-offline");
+    placeholder.append(makeElement("strong", "", urls ? "Listening needs a connection." : "Spotify preview is not configured."));
+    placeholder.append(makeElement("p", "", urls ? "Your saved records and tracks are still here. Reconnect to load Spotify, or use the playlist link if the player is unavailable." : "Set a valid public PWA_SPOTIFY_PLAYLIST_ID when building this deployment."));
+    spotifyPreview.append(placeholder);
+  }
 }
 
 function renderSearch() {
@@ -326,9 +440,9 @@ function renderPlaylist() {
       card.append(link);
     }
     card.append(makeElement("p", "online-only", "Opening or playing the Spotify playlist requires an internet connection."));
-    app.append(card);
+    playlistControls.append(card);
   } else {
-    app.append(createEmpty("No playlist run saved yet", "Run results will appear here after you create a playlist while signed in.", "", null));
+    playlistControls.append(createEmpty("No playlist run saved yet", "Run results will appear here after you create a playlist while signed in.", "", null));
   }
 
   const actions = makeElement("section", "notice-card");
@@ -367,13 +481,14 @@ function renderPlaylist() {
     actions.append(testButton, prodButton, signOutButton);
     if (state.runError) actions.append(makeElement("p", "", state.runError));
   }
-  app.append(actions);
+  playlistControls.append(actions);
 }
 
 function preserveView(renderPage) {
   const focused = document.activeElement?.id || "";
   const scrollY = window.scrollY;
   app.replaceChildren();
+  playlistControls.replaceChildren();
   renderPage();
   if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
   window.scrollTo(0, scrollY);
@@ -382,11 +497,12 @@ function preserveView(renderPage) {
 function render() {
   updateStatus();
   for (const link of document.querySelectorAll(".bottom-nav a")) {
-    if (link.dataset.route === state.route) link.setAttribute("aria-current", "page");
+    if (link.dataset.route === (state.route === "record" ? "highlights" : state.route)) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  const pages = { highlights: renderHighlights, search: renderSearch, playlist: renderPlaylist };
+  const pages = { highlights: renderHighlights, search: renderSearch, playlist: renderPlaylist, record: renderRecord };
   preserveView(pages[state.route] || renderHighlights);
+  updateSpotifyPreview();
 }
 
 // Keep network and auth side effects out of render(): they render again when
@@ -687,6 +803,8 @@ window.addEventListener("hashchange", () => {
   state.remoteRecords = null;
   state.searchError = "";
   render();
+  window.scrollTo(0, 0);
+  document.querySelector("#app").focus({ preventScroll: true });
   enterPlaylist();
 });
 window.addEventListener("online", () => {
@@ -738,4 +856,5 @@ async function start() {
   enterPlaylist();
 }
 
+initializeTheme();
 void start();

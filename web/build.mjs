@@ -25,6 +25,7 @@ await cp("icons", "dist/icons", { recursive: true });
 const config = {
   apiBaseUrl: process.env.PWA_API_BASE_URL || "",
   snapshotBaseUrl: process.env.PWA_SNAPSHOT_BASE_URL || "",
+  spotifyPlaylistId: process.env.PWA_SPOTIFY_PLAYLIST_ID || "2Bc5TRdMTj6OHwt32x5T6Y",
   msal: {
     clientId: process.env.PWA_CLIENT_ID || "",
     authority: process.env.PWA_AUTHORITY || "",

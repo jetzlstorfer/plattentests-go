@@ -35,6 +35,7 @@ jobs:
         env:
           PWA_API_BASE_URL: ${{ vars.PWA_API_BASE_URL }}
           PWA_SNAPSHOT_BASE_URL: ${{ vars.PWA_SNAPSHOT_BASE_URL }}
+          PWA_SPOTIFY_PLAYLIST_ID: ${{ vars.PWA_SPOTIFY_PLAYLIST_ID }}
           PWA_CLIENT_ID: ${{ vars.PWA_CLIENT_ID }}
           PWA_AUTHORITY: ${{ vars.PWA_AUTHORITY }}
           PWA_API_SCOPE: ${{ vars.PWA_API_SCOPE }}

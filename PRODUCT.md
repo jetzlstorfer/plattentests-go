@@ -41,8 +41,13 @@ playlist creation require an internet connection.
 
 ## Brand Commitments
 
-The product name is Plattentests. The existing site uses a red, charcoal, and
-white palette; preserve that recognizable identity across the PWA.
+The product name is Plattentests. The user-approved PWA world is The Listening
+Crate: Record Crate discovery combined with Listening Room tactility. Mineral
+sage light mode and charcoal-olive dark mode frame real source album sleeves,
+vinyl, and a physical turntable. Preserve recognizable red identity accents and
+the original red rating sticker with white numerals in both modes. Keep this
+record-store character practical for phone-first browsing; DESIGN.md records
+the implemented system.
 
 ## Evidence on Hand
 

@@ -354,6 +354,35 @@ func TestGetRecordsOfTheWeekSafeRejectsEmptyHighlights(t *testing.T) {
 	}
 }
 
+func TestGetRecordsOfTheWeekMarksEditorialPickByReviewLink(t *testing.T) {
+	for _, featuredLink := range []string{"record?show=2", "/record?show=2", ""} {
+		t.Run(featuredLink, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				if r.URL.Path == "/index" {
+					if featuredLink != "" {
+						_, _ = fmt.Fprintf(w, `<div class="headerbox adw"><h3><a href="%s">Same Artist - Second Album</a></h3></div>`, featuredLink)
+					}
+					_, _ = fmt.Fprint(w, `<ul class="neuerezis"><li><a href="/record?show=1">First</a></li><li><a href="/record?show=2">Second</a></li></ul>`)
+					return
+				}
+				_, _ = fmt.Fprint(w, mockRecordHTML("Same Artist", "Album "+r.URL.Query().Get("show"), "", "8/10", "", nil, "", ""))
+			}))
+			defer server.Close()
+			records, err := getRecordsOfTheWeekSafe(context.Background(), server.URL+"/index", server.URL+"/")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, record := range records {
+				want := featuredLink != "" && strings.HasSuffix(record.Link, "show=2")
+				if record.IsRecordOfTheWeek != want {
+					t.Errorf("%s featured = %v, want %v", record.Link, record.IsRecordOfTheWeek, want)
+				}
+			}
+		})
+	}
+}
+
 func TestGetRecordsOfTheWeekSafeRejectsMalformedRecordTitle(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

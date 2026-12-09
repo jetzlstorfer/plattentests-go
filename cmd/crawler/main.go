@@ -141,6 +141,18 @@ func getRecordsOfTheWeekSafe(ctx context.Context, indexURL, recordBaseURL string
 	if newReviews.Length() == 0 {
 		return nil, fmt.Errorf("parse highlights page: no weekly record entries found")
 	}
+	baseURL, err := url.Parse(recordBaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("parse record base URL %q: %w", recordBaseURL, err)
+	}
+	recordOfTheWeekURL := ""
+	if href, ok := doc.Find("div.adw h3 a").First().Attr("href"); ok {
+		reviewURL, parseErr := url.Parse(strings.TrimSpace(href))
+		if parseErr != nil {
+			return nil, fmt.Errorf("parse record of the week link: %w", parseErr)
+		}
+		recordOfTheWeekURL = baseURL.ResolveReference(reviewURL).String()
+	}
 
 	var wg sync.WaitGroup
 	wg.Add(newReviews.Length())
@@ -171,16 +183,8 @@ func getRecordsOfTheWeekSafe(ctx context.Context, indexURL, recordBaseURL string
 				mu.Unlock()
 				return
 			}
-			baseURL, err := url.Parse(recordBaseURL)
-			if err != nil {
-				mu.Lock()
-				if firstErr == nil {
-					firstErr = fmt.Errorf("parse record base URL %q: %w", recordBaseURL, err)
-				}
-				mu.Unlock()
-				return
-			}
-			record, err := getHighlightsByRecordLinkSafeContext(ctx, baseURL.ResolveReference(recordURL).String())
+			resolvedURL := baseURL.ResolveReference(recordURL).String()
+			record, err := getHighlightsByRecordLinkSafeContext(ctx, resolvedURL)
 			if err != nil {
 				mu.Lock()
 				defer mu.Unlock()
@@ -189,6 +193,7 @@ func getRecordsOfTheWeekSafe(ctx context.Context, indexURL, recordBaseURL string
 				}
 				return
 			}
+			record.IsRecordOfTheWeek = resolvedURL == recordOfTheWeekURL
 			records[i] = record
 		}(i, s)
 	})

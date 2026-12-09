@@ -5,6 +5,7 @@ import { isAuthRedirectHash, routeFromHash } from "../js/routes.js";
 test("known routes are selected from the hash", () => {
   assert.equal(routeFromHash("#playlist"), "playlist");
   assert.equal(routeFromHash("#search"), "search");
+  assert.equal(routeFromHash("#record?id=https%3A%2F%2Fwww.plattentests.de%2Frezi.php%3Fshow%3D1"), "record");
   assert.equal(routeFromHash(""), "highlights");
   assert.equal(routeFromHash("#code=abc&state=xyz"), "highlights");
 });
