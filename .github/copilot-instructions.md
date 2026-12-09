@@ -36,8 +36,8 @@ ignored `web/dist/`.
 - `internal/snapshot` defines versioned JSON; `internal/store` implements Blob
   and Queue access plus ETag-conditional publication.
 - `internal/auth` and `cmd/token` retain the existing Spotify token flow.
-- `web/` hosts the static PWA; `webui/` is legacy rollback code pending Azure
-  resource and domain cut-over.
+- `web/` hosts the static PWA. `docs/legacy/` keeps screenshots of the retired
+  server-rendered web UI.
 
 Playlist flow:
 
@@ -87,4 +87,3 @@ the API, jobs, identities, roles, storage containers, and Static Web App.
 `deploy-pwa.yml` and `deploy-backend.yml` only update those resources; they do
 not create Azure resources, role assignments, App Registrations, or DNS. Follow
 `docs/architecture.md`, `docs/deployment.md`, and `docs/easy-auth-setup.md`.
-`deploy-aca.yml` is manual-only legacy deployment.

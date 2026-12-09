@@ -113,17 +113,14 @@ Optional variables override `AZURE_RESOURCE_GROUP` (default
   private repositories, make both public and rerun the workflow. Container Apps
   pulls them without registry credentials.
 - `lint.yml` runs Go lint plus the PWA Node tests and bundle build.
-- `deploy-aca.yml` deploys the legacy `webui` image and is manual-only.
 
 ## Custom domain
 
 1. Point a DNS-only (not proxied) `CNAME` for the PWA host at the
    `staticWebAppHost` output.
-2. Remove the hostname from the legacy Container App if it is still bound
-   there.
-3. Add it to Static Web Apps, either with the `customDomain` parameter or
+2. Add it to Static Web Apps, either with the `customDomain` parameter or
    `az staticwebapp hostname set -n swa-plattentests --hostname <host>`.
-4. Ensure the origin is in `pwaOrigins` and registered as a SPA redirect URI
+3. Ensure the origin is in `pwaOrigins` and registered as a SPA redirect URI
    (`https://<host>`, no trailing slash) on the `plattentests-pwa` application.
 
 ## Snapshot Blob access

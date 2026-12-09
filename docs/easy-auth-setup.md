@@ -87,9 +87,3 @@ Verify in a real browser that:
 
 Do not validate Easy Auth by opening its callback endpoint directly. It only
 works as part of the corresponding sign-in flow.
-
-## Legacy rollback app
-
-The retained `webui` rollback deployment has its own Easy Auth setup from the
-legacy `/createPlaylist` flow. It remains manual-only until the PWA custom
-domain is cut over. Do not copy its cookie-based browser flow to the JSON API.

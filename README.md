@@ -22,7 +22,7 @@ internal/auth/     Spotify OAuth and existing private token persistence
 internal/snapshot/ Versioned snapshot schema and validation
 internal/store/    Azure Blob/Queue adapters and snapshot publication
 web/               Static PWA, service worker, IndexedDB, MSAL sign-in
-webui/             Legacy server retained for rollback during cut-over
+docs/legacy/       Screenshots of the retired server-rendered web UI
 ```
 
 ## Local development
