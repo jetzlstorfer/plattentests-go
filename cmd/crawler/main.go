@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/PuerkitoBio/goquery"
-	"github.com/gin-gonic/gin"
 	"golang.org/x/net/html/charset"
 )
 
@@ -89,21 +88,6 @@ type Track struct {
 	Tracklink   string
 	Found       bool
 	IsHighlight bool
-}
-
-// GetRecordsOfTheWeek return array of names for highlights of the week
-func GetRecordsOfTheWeek() []Record {
-	highlights, err := GetRecordsOfTheWeekSafe()
-	if err != nil {
-		slog.Error("failed to fetch records of the week", "error", err)
-		return nil
-	}
-	return highlights
-}
-
-// GetRecordsOfTheWeekSafe returns records and propagates HTTP/parse errors to caller.
-func GetRecordsOfTheWeekSafe() ([]Record, error) {
-	return GetRecordsOfTheWeekSafeContext(context.Background())
 }
 
 // GetRecordsOfTheWeekSafeContext fetches the weekly highlights and honors ctx
@@ -211,38 +195,6 @@ func getRecordsOfTheWeekSafe(ctx context.Context, indexURL, recordBaseURL string
 	})
 
 	return records, nil
-}
-
-// PrintRecordsOfTheWeek writes all records of the week as JSON.
-func PrintRecordsOfTheWeek(c *gin.Context) {
-	c.IndentedJSON(http.StatusOK, GetRecordsOfTheWeek())
-}
-
-// GetRecord writes one record selected by review id as JSON.
-func GetRecord(c *gin.Context) {
-	idParam := c.Param("id")
-	id, err := strconv.Atoi(idParam)
-	if err != nil {
-		c.String(http.StatusBadRequest, "invalid record identifier")
-		return
-	}
-	recordUrl := "rezi.php?show="
-	recordLink := baseurl + recordUrl + strconv.Itoa(id)
-	c.IndentedJSON(http.StatusOK, getHighlightsByRecordLink(recordLink))
-}
-
-// getting highlights of a particular record by recordLink
-func getHighlightsByRecordLink(recordLink string) Record {
-	record, err := getHighlightsByRecordLinkSafe(recordLink)
-	if err != nil {
-		slog.Error("failed to fetch record", "url", recordLink, "error", err)
-		return Record{}
-	}
-	return record
-}
-
-func getHighlightsByRecordLinkSafe(recordLink string) (Record, error) {
-	return getHighlightsByRecordLinkSafeContext(context.Background(), recordLink)
 }
 
 func getHighlightsByRecordLinkSafeContext(ctx context.Context, recordLink string) (Record, error) {
@@ -369,41 +321,6 @@ func normalizeTrackName(track string) string {
 	return strings.ToLower(strings.Join(strings.Fields(track), " "))
 }
 
-// GetRecordOfTheWeekBandName returns the band name of the current record of the week.
-func GetRecordOfTheWeekBandName() string {
-	band, err := GetRecordOfTheWeekBandNameSafe()
-	if err != nil {
-		slog.Error("failed to fetch record of the week", "error", err)
-		return ""
-	}
-	return band
-}
-
-// GetRecordOfTheWeekBandNameSafe returns the band name of the current record of the week.
-func GetRecordOfTheWeekBandNameSafe() (string, error) {
-	// Request the HTML page.
-	res, err := http.Get(plattentestsUrl)
-	if err != nil {
-		return "", fmt.Errorf("request highlights page: %w", err)
-	}
-	defer func() {
-		if closeErr := res.Body.Close(); closeErr != nil {
-			slog.Warn("failed closing record-of-the-week response body", "error", closeErr)
-		}
-	}()
-	if res.StatusCode != 200 {
-		return "", fmt.Errorf("highlights page status: %d %s", res.StatusCode, res.Status)
-	}
-
-	// Plattentests uses ISO-8859-1; decode before parsing to preserve umlauts/special chars.
-	doc, err := newDocumentFromPlattentestsResponse(res)
-	if err != nil {
-		return "", fmt.Errorf("parse highlights page: %w", err)
-	}
-
-	return strings.Split(doc.Find("div.adw h3 a").Text(), " - ")[0], nil
-}
-
 // SearchResult represents a single hit from the Plattentests.de search page,
 // pointing at an album review. It is the lightweight intermediate type we
 // produce while parsing the search HTML, before fetching the full record.
@@ -422,34 +339,39 @@ type SearchResult struct {
 // link to non-review pages or duplicate the review hits.
 //
 // Results are capped at maxSearchResults to limit load on Plattentests.de.
-func Search(query string) []Record {
-	return searchAt(searchUrl, query)
+// Record pages that fail to load are skipped; an error is returned when the
+// search itself fails or no matching record page could be loaded.
+func Search(ctx context.Context, query string) ([]Record, error) {
+	return searchAt(ctx, searchUrl, query)
 }
 
 // searchAt is the testable variant of Search that allows pointing at a
 // different (e.g. mocked) base URL.
-func searchAt(endpoint, query string) []Record {
+func searchAt(ctx context.Context, endpoint, query string) ([]Record, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
-		return nil
+		return nil, nil
 	}
 
 	// Resolve relative rezi.php links against the search endpoint so tests
 	// (and any future deployment behind a different host) work correctly.
 	base, err := url.Parse(endpoint)
 	if err != nil {
-		slog.Error("invalid search endpoint", "endpoint", endpoint, "error", err)
-		return nil
+		return nil, fmt.Errorf("parse search endpoint %q: %w", endpoint, err)
 	}
 
 	form := url.Values{}
 	form.Set("suche", query)
 	form.Set("parameter", "all")
 
-	res, err := http.PostForm(endpoint, form)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
-		slog.Error("search request failed", "error", err)
-		return nil
+		return nil, fmt.Errorf("build search request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	res, err := plattentestsHTTPClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("request search page: %w", err)
 	}
 	defer func() {
 		if closeErr := res.Body.Close(); closeErr != nil {
@@ -457,14 +379,12 @@ func searchAt(endpoint, query string) []Record {
 		}
 	}()
 	if res.StatusCode != 200 {
-		slog.Error("search returned unsuccessful status", "status_code", res.StatusCode, "status", res.Status)
-		return nil
+		return nil, fmt.Errorf("search page status: %d %s", res.StatusCode, res.Status)
 	}
 
 	doc, err := newDocumentFromPlattentestsResponse(res)
 	if err != nil {
-		slog.Error("failed to parse search response", "error", err)
-		return nil
+		return nil, fmt.Errorf("parse search page: %w", err)
 	}
 
 	hits := parseSearchResults(doc, base)
@@ -472,18 +392,34 @@ func searchAt(endpoint, query string) []Record {
 		hits = hits[:maxSearchResults]
 	}
 
-	records := make([]Record, len(hits))
+	fetched := make([]Record, len(hits))
+	errs := make([]error, len(hits))
 	var wg sync.WaitGroup
 	wg.Add(len(hits))
 	for i, hit := range hits {
 		go func(i int, link string) {
 			defer wg.Done()
-			records[i] = getHighlightsByRecordLink(link)
+			fetched[i], errs[i] = getHighlightsByRecordLinkSafeContext(ctx, link)
 		}(i, hit.Link)
 	}
 	wg.Wait()
 
-	return records
+	records := make([]Record, 0, len(hits))
+	var firstErr error
+	for i, record := range fetched {
+		if errs[i] != nil {
+			slog.WarnContext(ctx, "skipping search result that could not be loaded", "url", hits[i].Link, "error", errs[i])
+			if firstErr == nil {
+				firstErr = errs[i]
+			}
+			continue
+		}
+		records = append(records, record)
+	}
+	if len(records) == 0 && firstErr != nil {
+		return nil, fmt.Errorf("load search results: %w", firstErr)
+	}
+	return records, nil
 }
 
 // parseSearchResults extracts album-review hits from a parsed Plattentests.de
@@ -528,11 +464,4 @@ func parseSearchResults(doc *goquery.Document, base *url.URL) []SearchResult {
 	})
 
 	return results
-}
-
-// SearchRecords is a Gin handler that exposes Search as a JSON endpoint.
-// It expects the search term in the "q" query parameter.
-func SearchRecords(c *gin.Context) {
-	query := c.Query("q")
-	c.IndentedJSON(http.StatusOK, Search(query))
 }

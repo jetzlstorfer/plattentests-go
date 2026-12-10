@@ -1,16 +1,16 @@
 package crawler
 
 import (
-	"encoding/json"
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/PuerkitoBio/goquery"
-	"github.com/gin-gonic/gin"
 )
 
 // mockSearchHTML returns a minimal Plattentests.de search results page that
@@ -131,10 +131,16 @@ func TestParseSearchResults_NoHits(t *testing.T) {
 }
 
 // fakePlattentestsServer simulates both the search endpoint and the per-record
-// rezi.php pages so we can exercise the full Search() flow end-to-end.
-func fakePlattentestsServer(t *testing.T) (*httptest.Server, *int) {
+// rezi.php pages so we can exercise the full Search() flow end-to-end. Record
+// pages listed in failingShows respond with a server error.
+func fakePlattentestsServer(t *testing.T, failingShows ...string) (*httptest.Server, *int) {
 	t.Helper()
 	var recordHits int
+	var mu sync.Mutex
+	failing := make(map[string]bool, len(failingShows))
+	for _, show := range failingShows {
+		failing[show] = true
+	}
 	mux := http.NewServeMux()
 
 	// Mock search: returns two interpreten hits pointing back at this server.
@@ -156,8 +162,14 @@ func fakePlattentestsServer(t *testing.T) (*httptest.Server, *int) {
 
 	// Mock record pages.
 	mux.HandleFunc("/rezi.php", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
 		recordHits++
+		mu.Unlock()
 		show := r.URL.Query().Get("show")
+		if failing[show] {
+			http.Error(w, "boom", http.StatusInternalServerError)
+			return
+		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = fmt.Fprintf(w, `<html><body>
 <div class="headerbox"><img src="img/cover%s.jpg" /></div>
@@ -176,7 +188,10 @@ func fakePlattentestsServer(t *testing.T) (*httptest.Server, *int) {
 func TestSearch_FetchesEachHit(t *testing.T) {
 	srv, hits := fakePlattentestsServer(t)
 
-	records := searchAt(srv.URL+"/suche.php", "anything")
+	records, err := searchAt(context.Background(), srv.URL+"/suche.php", "anything")
+	if err != nil {
+		t.Fatalf("searchAt returned error: %v", err)
+	}
 
 	if len(records) != 2 {
 		t.Fatalf("len(records) = %d, want 2", len(records))
@@ -184,27 +199,46 @@ func TestSearch_FetchesEachHit(t *testing.T) {
 	if *hits != 2 {
 		t.Errorf("expected 2 record fetches, got %d", *hits)
 	}
-	// Order may differ because we fetch concurrently; check by membership.
-	titles := map[string]bool{records[0].Recordname: true, records[1].Recordname: true}
-	if !titles["Album 1"] || !titles["Album 2"] {
-		t.Errorf("unexpected record names: %+v", titles)
+	if records[0].Recordname != "Album 1" || records[1].Recordname != "Album 2" {
+		t.Errorf("records must keep search order, got [%q, %q]", records[0].Recordname, records[1].Recordname)
+	}
+}
+
+func TestSearch_SkipsRecordPagesThatFail(t *testing.T) {
+	srv, _ := fakePlattentestsServer(t, "1")
+
+	records, err := searchAt(context.Background(), srv.URL+"/suche.php", "anything")
+	if err != nil {
+		t.Fatalf("searchAt returned error: %v", err)
+	}
+	if len(records) != 1 || records[0].Recordname != "Album 2" {
+		t.Fatalf("expected only Album 2, got %+v", records)
+	}
+}
+
+func TestSearch_ReturnsErrorWhenNoRecordPageLoads(t *testing.T) {
+	srv, _ := fakePlattentestsServer(t, "1", "2")
+
+	if records, err := searchAt(context.Background(), srv.URL+"/suche.php", "anything"); err == nil {
+		t.Fatalf("expected error, got records %+v", records)
 	}
 }
 
 func TestSearch_EmptyQueryReturnsNil(t *testing.T) {
-	if got := searchAt("http://unused", "   "); got != nil {
-		t.Errorf("expected nil for empty query, got %v", got)
+	got, err := searchAt(context.Background(), "http://unused", "   ")
+	if got != nil || err != nil {
+		t.Errorf("expected nil, nil for empty query, got %v, %v", got, err)
 	}
 }
 
-func TestSearch_IgnoresNon200Response(t *testing.T) {
+func TestSearch_ReturnsErrorOnNon200Response(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "boom", http.StatusInternalServerError)
 	}))
 	defer srv.Close()
 
-	if got := searchAt(srv.URL, "x"); got != nil {
-		t.Errorf("expected nil on non-200 response, got %v", got)
+	if got, err := searchAt(context.Background(), srv.URL, "x"); err == nil {
+		t.Errorf("expected error on non-200 response, got %v", got)
 	}
 }
 
@@ -227,27 +261,5 @@ func TestParseSearchResults_RealisticStructure(t *testing.T) {
 	results := parseSearchResults(docFromString(t, html), mustURL(t, baseurl))
 	if len(results) != 2 {
 		t.Fatalf("got %d results, want 2", len(results))
-	}
-}
-func TestSearchRecords_ReturnsJSONForEmptyQuery(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	w := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(w)
-	ctx.Request = httptest.NewRequest("GET", "/search?q=", nil)
-
-	SearchRecords(ctx)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("status = %d, want 200", w.Code)
-	}
-	// Empty query yields a nil/empty result, which marshals to "null" or "[]".
-	body := strings.TrimSpace(w.Body.String())
-	if body != "null" && body != "[]" {
-		t.Errorf("body = %q, want \"null\" or \"[]\"", body)
-	}
-	// Sanity-check: response is valid JSON.
-	var v interface{}
-	if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil {
-		t.Errorf("response is not valid JSON: %v", err)
 	}
 }

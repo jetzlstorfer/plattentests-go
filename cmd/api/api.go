@@ -111,11 +111,11 @@ func (a *apiServer) getSnapshotData(c *gin.Context) {
 
 func (a *apiServer) getPlaylistRun(c *gin.Context) {
 	runID := c.Param("runId")
-	if !validRunID(runID) {
+	if !playlist.ValidRunID(runID) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid run identifier"})
 		return
 	}
-	data, _, err := a.runs.Read(c.Request.Context(), runPath(runID))
+	data, _, err := a.runs.Read(c.Request.Context(), playlist.RunPath(runID))
 	if err != nil {
 		writeBlobError(c, err)
 		return
@@ -135,19 +135,17 @@ func (a *apiServer) getLatestPlaylistRun(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	data, _, err := a.runs.Read(c.Request.Context(), "runs/latest-"+string(target)+".json")
+	data, _, err := a.runs.Read(c.Request.Context(), playlist.LatestRunPath(target))
 	if err != nil {
 		writeBlobError(c, err)
 		return
 	}
-	var pointer struct {
-		RunID string `json:"runId"`
-	}
-	if err := json.Unmarshal(data, &pointer); err != nil || !validRunID(pointer.RunID) {
+	var pointer playlist.LatestRun
+	if err := json.Unmarshal(data, &pointer); err != nil || !playlist.ValidRunID(pointer.RunID) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "latest playlist run is unavailable"})
 		return
 	}
-	runData, _, err := a.runs.Read(c.Request.Context(), runPath(pointer.RunID))
+	runData, _, err := a.runs.Read(c.Request.Context(), playlist.RunPath(pointer.RunID))
 	if err != nil {
 		writeBlobError(c, err)
 		return
@@ -170,7 +168,16 @@ func (a *apiServer) search(c *gin.Context) {
 		c.JSON(http.StatusTooManyRequests, gin.H{"error": "search rate limit exceeded"})
 		return
 	}
-	c.JSON(http.StatusOK, crawler.Search(query))
+	records, err := crawler.Search(c.Request.Context(), query)
+	if err != nil {
+		slog.ErrorContext(c.Request.Context(), "archive search failed", "error", err)
+		c.JSON(http.StatusBadGateway, gin.H{"error": "archive search is unavailable"})
+		return
+	}
+	if records == nil {
+		records = []crawler.Record{}
+	}
+	c.JSON(http.StatusOK, records)
 }
 
 // authorizePrincipal matches the Easy Auth object ID or principal name against
@@ -226,7 +233,7 @@ func (a *apiServer) createPlaylistRun(c *gin.Context) {
 	idempotencyPath := idempotencyBlobPath(principal, idempotencyKey)
 	if stored, _, readErr := a.runs.Read(ctx, idempotencyPath); readErr == nil {
 		var mapping playlist.Idempotency
-		if err := json.Unmarshal(stored, &mapping); err != nil || !validRunID(mapping.RunID) {
+		if err := json.Unmarshal(stored, &mapping); err != nil || !playlist.ValidRunID(mapping.RunID) {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "playlist request could not be recovered"})
 			return
 		}
@@ -264,7 +271,7 @@ func (a *apiServer) createPlaylistRun(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "playlist request could not be created"})
 		return
 	}
-	if _, err := a.runs.Write(ctx, runPath(runID), runData, store.WriteCondition{IfNotExists: true}); err != nil {
+	if _, err := a.runs.Write(ctx, playlist.RunPath(runID), runData, store.WriteCondition{IfNotExists: true}); err != nil {
 		slog.ErrorContext(ctx, "could not save queued playlist run", "run_id", runID, "error", err)
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "playlist service is temporarily unavailable"})
 		return
@@ -278,7 +285,7 @@ func (a *apiServer) createPlaylistRun(c *gin.Context) {
 		if errors.Is(err, store.ErrPreconditionFailed) {
 			if stored, _, readErr := a.runs.Read(ctx, idempotencyPath); readErr == nil {
 				var existing playlist.Idempotency
-				if json.Unmarshal(stored, &existing) == nil && validRunID(existing.RunID) && existing.Target == target {
+				if json.Unmarshal(stored, &existing) == nil && playlist.ValidRunID(existing.RunID) && existing.Target == target {
 					if enqueueErr := enqueueQueuedRun(ctx, a.runs, a.queue, existing.RunID, target); enqueueErr != nil {
 						slog.ErrorContext(ctx, "could not recover playlist queue delivery", "run_id", existing.RunID, "error", enqueueErr)
 						c.JSON(http.StatusServiceUnavailable, gin.H{"error": "playlist service is temporarily unavailable"})
@@ -302,7 +309,7 @@ func (a *apiServer) createPlaylistRun(c *gin.Context) {
 }
 
 func enqueueQueuedRun(ctx context.Context, runs store.BlobStore, queue store.MessageQueue, runID string, target playlist.Target) error {
-	data, etag, err := runs.Read(ctx, runPath(runID))
+	data, etag, err := runs.Read(ctx, playlist.RunPath(runID))
 	if err != nil {
 		return fmt.Errorf("read existing run: %w", err)
 	}
@@ -329,9 +336,9 @@ func enqueueQueuedRun(ctx context.Context, runs store.BlobStore, queue store.Mes
 	if err != nil {
 		return fmt.Errorf("encode enqueued run: %w", err)
 	}
-	if _, err := runs.Write(ctx, runPath(runID), updated, store.WriteCondition{ETag: etag}); err != nil {
+	if _, err := runs.Write(ctx, playlist.RunPath(runID), updated, store.WriteCondition{ETag: etag}); err != nil {
 		if errors.Is(err, store.ErrPreconditionFailed) {
-			latestData, _, readErr := runs.Read(ctx, runPath(runID))
+			latestData, _, readErr := runs.Read(ctx, playlist.RunPath(runID))
 			if readErr == nil {
 				var latest playlist.Run
 				if json.Unmarshal(latestData, &latest) == nil &&
@@ -399,10 +406,6 @@ func clientIP(c *gin.Context) string {
 	return c.Request.RemoteAddr
 }
 
-func runPath(runID string) string {
-	return "runs/" + runID + ".json"
-}
-
 func idempotencyBlobPath(principal, key string) string {
 	digest := sha256.Sum256([]byte(principal + "\x00" + key))
 	return "runs/idempotency/" + hex.EncodeToString(digest[:]) + ".json"
@@ -414,16 +417,4 @@ func newRunID() (string, error) {
 		return "", fmt.Errorf("generate run id: %w", err)
 	}
 	return hex.EncodeToString(bytes[:]), nil
-}
-
-func validRunID(runID string) bool {
-	if len(runID) != 32 {
-		return false
-	}
-	for _, char := range runID {
-		if (char < '0' || char > '9') && (char < 'a' || char > 'f') {
-			return false
-		}
-	}
-	return true
 }

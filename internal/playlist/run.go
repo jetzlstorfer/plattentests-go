@@ -75,3 +75,31 @@ type Idempotency struct {
 	RunID  string `json:"runId"`
 	Target Target `json:"target"`
 }
+
+// LatestRun points at the most recently completed run for a target.
+type LatestRun struct {
+	RunID string `json:"runId"`
+}
+
+// RunPath returns the blob path that stores the run with runID.
+func RunPath(runID string) string {
+	return "runs/" + runID + ".json"
+}
+
+// LatestRunPath returns the blob path of the LatestRun pointer for target.
+func LatestRunPath(target Target) string {
+	return "runs/latest-" + string(target) + ".json"
+}
+
+// ValidRunID reports whether runID is a 32-character lowercase hex identifier.
+func ValidRunID(runID string) bool {
+	if len(runID) != 32 {
+		return false
+	}
+	for _, char := range runID {
+		if (char < '0' || char > '9') && (char < 'a' || char > 'f') {
+			return false
+		}
+	}
+	return true
+}

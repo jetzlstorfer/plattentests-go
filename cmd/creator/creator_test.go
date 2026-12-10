@@ -2,7 +2,6 @@ package creator
 
 import (
 	"context"
-	"os"
 	"testing"
 
 	crawler "github.com/jetzlstorfer/plattentests-go/cmd/crawler"
@@ -98,46 +97,6 @@ func TestMax(t *testing.T) {
 	}
 }
 
-func TestGetPort(t *testing.T) {
-	t.Run("returns default port when env var not set", func(t *testing.T) {
-		prev, had := os.LookupEnv("FUNCTIONS_CUSTOMHANDLER_PORT")
-		if err := os.Unsetenv("FUNCTIONS_CUSTOMHANDLER_PORT"); err != nil {
-			t.Fatalf("Unsetenv failed: %v", err)
-		}
-		t.Cleanup(func() {
-			if had {
-				if err := os.Setenv("FUNCTIONS_CUSTOMHANDLER_PORT", prev); err != nil {
-					t.Errorf("Setenv cleanup failed: %v", err)
-				}
-			} else {
-				if err := os.Unsetenv("FUNCTIONS_CUSTOMHANDLER_PORT"); err != nil {
-					t.Errorf("Unsetenv cleanup failed: %v", err)
-				}
-			}
-		})
-		result := getPort()
-		if result != ":8081" {
-			t.Errorf("getPort() = %q, want %q", result, ":8081")
-		}
-	})
-
-	t.Run("returns custom port from env var", func(t *testing.T) {
-		t.Setenv("FUNCTIONS_CUSTOMHANDLER_PORT", "9090")
-		result := getPort()
-		if result != ":9090" {
-			t.Errorf("getPort() = %q, want %q", result, ":9090")
-		}
-	})
-
-	t.Run("prefixes colon to env var value", func(t *testing.T) {
-		t.Setenv("FUNCTIONS_CUSTOMHANDLER_PORT", "3000")
-		result := getPort()
-		if result != ":3000" {
-			t.Errorf("getPort() = %q, want %q", result, ":3000")
-		}
-	})
-}
-
 func TestCalculateSearchSuccessRate(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -227,8 +186,9 @@ func TestCountNewTracksComparedToReference(t *testing.T) {
 func TestOrderRecordsForPlaylist(t *testing.T) {
 	records := []crawler.Record{
 		{
-			Band:  "Band A",
-			Score: 7,
+			Band:              "Band A",
+			Score:             7,
+			IsRecordOfTheWeek: true,
 			Tracks: []crawler.Track{
 				{Trackname: "A1"},
 				{Trackname: "A2"},
@@ -251,7 +211,7 @@ func TestOrderRecordsForPlaylist(t *testing.T) {
 		},
 	}
 
-	ordered := orderRecordsForPlaylist(records, "Band A")
+	ordered := orderRecordsForPlaylist(records)
 
 	if len(ordered) != 3 {
 		t.Fatalf("expected 3 records, got %d", len(ordered))

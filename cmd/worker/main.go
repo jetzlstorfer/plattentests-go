@@ -25,6 +25,8 @@ type configuration struct {
 	SnapshotContainer string `envconfig:"SNAPSHOT_CONTAINER"`
 	RunsContainer     string `envconfig:"RUNS_CONTAINER"`
 	PlaylistQueue     string `envconfig:"PLAYLIST_QUEUE"`
+	PlaylistID        string `envconfig:"PLAYLIST_ID"`
+	ProdPlaylistID    string `envconfig:"PLAYLIST_ID_PROD"`
 }
 
 func main() {
@@ -109,7 +111,7 @@ func runPlaylist(ctx context.Context, config configuration) error {
 		return fmt.Errorf("decode playlist queue message: %w", err)
 	}
 	target, err := playlist.ParseTarget(string(request.Target))
-	if err != nil || !validRunID(request.RunID) {
+	if err != nil || !playlist.ValidRunID(request.RunID) {
 		if deleteErr := queue.Delete(ctx, *message); deleteErr != nil {
 			return fmt.Errorf("discard invalid playlist request: %w", deleteErr)
 		}
@@ -120,7 +122,7 @@ func runPlaylist(ctx context.Context, config configuration) error {
 	if err != nil {
 		return fmt.Errorf("create run store: %w", err)
 	}
-	runData, runETag, err := runs.Read(ctx, runPath(request.RunID))
+	runData, runETag, err := runs.Read(ctx, playlist.RunPath(request.RunID))
 	if errors.Is(err, store.ErrNotFound) {
 		if deleteErr := queue.Delete(ctx, *message); deleteErr != nil {
 			return fmt.Errorf("discard orphan playlist message: %w", deleteErr)
@@ -147,9 +149,9 @@ func runPlaylist(ctx context.Context, config configuration) error {
 		return finishPlaylistFailure(ctx, queue, runs, *message, run, "The run stopped before its result could be confirmed. Check Spotify before retrying.")
 	}
 
-	playlistID := strings.TrimSpace(os.Getenv("PLAYLIST_ID"))
+	playlistID := strings.TrimSpace(config.PlaylistID)
 	if target == playlist.TargetProd {
-		playlistID = strings.TrimSpace(os.Getenv("PLAYLIST_ID_PROD"))
+		playlistID = strings.TrimSpace(config.ProdPlaylistID)
 	}
 	if playlistID == "" {
 		return finishPlaylistFailure(ctx, queue, runs, *message, run, "The configured playlist is unavailable.")
@@ -160,7 +162,7 @@ func runPlaylist(ctx context.Context, config configuration) error {
 	run.StartedAt = &startedAt
 	if err := saveRunWithCondition(ctx, runs, run, store.WriteCondition{ETag: runETag}); err != nil {
 		if errors.Is(err, store.ErrPreconditionFailed) {
-			latestData, _, readErr := runs.Read(ctx, runPath(request.RunID))
+			latestData, _, readErr := runs.Read(ctx, playlist.RunPath(request.RunID))
 			if readErr != nil {
 				return fmt.Errorf("read playlist run after claim race: %w", readErr)
 			}
@@ -229,14 +231,11 @@ func completeQueueMessage(ctx context.Context, queue store.MessageQueue, runs st
 	if err := saveRun(ctx, runs, run); err != nil {
 		return fmt.Errorf("save completed playlist run: %w", err)
 	}
-	latest, err := json.Marshal(struct {
-		RunID string `json:"runId"`
-	}{RunID: run.RunID})
+	latest, err := json.Marshal(playlist.LatestRun{RunID: run.RunID})
 	if err != nil {
 		return fmt.Errorf("encode latest playlist run: %w", err)
 	}
-	latestPath := "runs/latest-" + string(run.Target) + ".json"
-	if _, err := runs.Write(ctx, latestPath, latest, store.WriteCondition{}); err != nil {
+	if _, err := runs.Write(ctx, playlist.LatestRunPath(run.Target), latest, store.WriteCondition{}); err != nil {
 		return fmt.Errorf("publish latest playlist run: %w", err)
 	}
 	if err := queue.Delete(ctx, message); err != nil {
@@ -254,24 +253,8 @@ func saveRunWithCondition(ctx context.Context, runs store.BlobStore, run playlis
 	if err != nil {
 		return fmt.Errorf("encode playlist run: %w", err)
 	}
-	if _, err := runs.Write(ctx, runPath(run.RunID), data, condition); err != nil {
+	if _, err := runs.Write(ctx, playlist.RunPath(run.RunID), data, condition); err != nil {
 		return err
 	}
 	return nil
-}
-
-func runPath(runID string) string {
-	return "runs/" + runID + ".json"
-}
-
-func validRunID(runID string) bool {
-	if len(runID) != 32 {
-		return false
-	}
-	for _, char := range runID {
-		if (char < '0' || char > '9') && (char < 'a' || char > 'f') {
-			return false
-		}
-	}
-	return true
 }

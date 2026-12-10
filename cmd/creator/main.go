@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"regexp"
 	"sort"
 	"strings"
@@ -14,6 +13,7 @@ import (
 
 	crawler "github.com/jetzlstorfer/plattentests-go/cmd/crawler"
 	myauth "github.com/jetzlstorfer/plattentests-go/internal/auth"
+	"github.com/kelseyhightower/envconfig"
 	"github.com/zmb3/spotify/v2"
 	"golang.org/x/text/runes"
 	"golang.org/x/text/transform"
@@ -34,7 +34,6 @@ type Result struct {
 	Records                 []crawler.Record
 	NotFound                []string
 	PlaylistID              string
-	ShowFoundStatus         bool
 	TotalTracks             int
 	FoundTracks             int
 	SearchSuccessRate       float64
@@ -43,17 +42,10 @@ type Result struct {
 	AlreadyInProdTracks     int
 }
 
-// CreatePlaylist builds the target Spotify playlist from Plattentests highlights.
-func CreatePlaylist(pid string) (Result, error) {
-	if pid == "" {
-		pid = os.Getenv("PLAYLIST_ID")
-	}
-	slog.Info("fetching records of the week")
-	highlights, err := crawler.GetRecordsOfTheWeekSafe()
-	if err != nil {
-		return Result{}, fmt.Errorf("get records of the week: %w", err)
-	}
-	return CreatePlaylistWithRecords(context.Background(), pid, highlights)
+type configuration struct {
+	SpotifyID      string `envconfig:"SPOTIFY_ID"`
+	SpotifySecret  string `envconfig:"SPOTIFY_SECRET"`
+	ProdPlaylistID string `envconfig:"PLAYLIST_ID_PROD"`
 }
 
 // CreatePlaylistWithRecords builds the target playlist from supplied records.
@@ -64,15 +56,18 @@ func CreatePlaylistWithRecords(ctx context.Context, pid string, highlights []cra
 	if len(highlights) == 0 {
 		return Result{}, fmt.Errorf("cannot create playlist from an empty highlights snapshot")
 	}
-	if playlistID == "" || os.Getenv("SPOTIFY_ID") == "" || os.Getenv("SPOTIFY_SECRET") == "" {
+	var config configuration
+	if err := envconfig.Process("", &config); err != nil {
+		return Result{}, fmt.Errorf("load creator config: %w", err)
+	}
+	if playlistID == "" || config.SpotifyID == "" || config.SpotifySecret == "" {
 		return Result{}, fmt.Errorf("PLAYLIST_ID, SPOTIFY_ID, or SPOTIFY_SECRET missing")
 	}
 
 	slog.InfoContext(ctx, "starting playlist creation", "playlist_id", playlistID)
 	highlights = cloneRecords(highlights)
 
-	// only use the first records up to MAX_RECORDS_OF_THE_WEEK
-	// this is mainly for debugging purposes
+	// Cap the number of records to bound the Spotify searches per run.
 	if len(highlights) > MaxRecordsOfTheWeek {
 		highlights = highlights[0:MaxRecordsOfTheWeek]
 	}
@@ -80,7 +75,7 @@ func CreatePlaylistWithRecords(ctx context.Context, pid string, highlights []cra
 	slog.Info("fetched records of the week", "record_count", len(highlights))
 	slog.Info("connecting to Spotify")
 
-	client, err := myauth.VerifyLogin()
+	client, err := myauth.VerifyLogin(ctx)
 	if err != nil {
 		return Result{}, fmt.Errorf("spotify login failed: %w", err)
 	}
@@ -90,12 +85,7 @@ func CreatePlaylistWithRecords(ctx context.Context, pid string, highlights []cra
 		return Result{}, fmt.Errorf("empty playlist: %w", err)
 	}
 
-	// put record of the week first, preserve original order for remaining records
-	recordOfTheWeek, rotweErr := crawler.GetRecordOfTheWeekBandNameSafe()
-	if rotweErr != nil {
-		slog.Warn("could not determine record of the week", "error", rotweErr)
-	}
-	highlights = orderRecordsForPlaylist(highlights, recordOfTheWeek)
+	highlights = orderRecordsForPlaylist(highlights)
 
 	slog.Info("searching highlighted tracks")
 	type highlightSearchJob struct {
@@ -122,10 +112,6 @@ func CreatePlaylistWithRecords(ctx context.Context, pid string, highlights []cra
 
 	// collect track IDs record by record, preserving within-record track order
 	var itemsToAddIDs []spotify.ID
-	for i := range highlights {
-		record := &highlights[i]
-		slog.Info("processing record", "artist", record.Band, "record", record.Recordname, "url", record.Link)
-	}
 
 	if len(jobs) > 0 {
 		results := make([]highlightSearchResult, len(jobs))
@@ -211,23 +197,17 @@ func CreatePlaylistWithRecords(ctx context.Context, pid string, highlights []cra
 		slog.Info("unmatched playlist track", "track", track)
 	}
 
-	// out some json with all records that should have been added and the once that have not been added
-	outputJSON := make(map[string]interface{})
-	outputJSON["highlights"] = highlights
-	outputJSON["notFound"] = notFound
-
 	foundTracks := total - len(notFound)
 	result := Result{
 		Records:           highlights,
 		NotFound:          notFound,
 		PlaylistID:        string(playlistID),
-		ShowFoundStatus:   true,
 		TotalTracks:       total,
 		FoundTracks:       foundTracks,
 		SearchSuccessRate: calculateSearchSuccessRate(foundTracks, total),
 	}
 
-	prodPlaylistID := strings.TrimSpace(os.Getenv("PLAYLIST_ID_PROD"))
+	prodPlaylistID := strings.TrimSpace(config.ProdPlaylistID)
 	if prodPlaylistID != "" && spotify.ID(prodPlaylistID) != playlistID {
 		prodTrackIDs, prodErr := getPlaylistTrackIDs(ctx, client, spotify.ID(prodPlaylistID))
 		if prodErr != nil {
@@ -255,31 +235,16 @@ func cloneRecords(records []crawler.Record) []crawler.Record {
 	return cloned
 }
 
-func orderRecordsForPlaylist(records []crawler.Record, recordOfTheWeek string) []crawler.Record {
+// orderRecordsForPlaylist sorts records by score, keeps the snapshot's record
+// of the week first, and preserves input order for equal scores.
+func orderRecordsForPlaylist(records []crawler.Record) []crawler.Record {
 	ordered := append([]crawler.Record(nil), records...)
-
-	// Primary ordering: score descending.
 	sort.SliceStable(ordered, func(i, j int) bool {
+		if ordered[i].IsRecordOfTheWeek != ordered[j].IsRecordOfTheWeek {
+			return ordered[i].IsRecordOfTheWeek
+		}
 		return ordered[i].Score > ordered[j].Score
 	})
-
-	recordOfTheWeek = strings.TrimSpace(recordOfTheWeek)
-	if recordOfTheWeek == "" {
-		return ordered
-	}
-
-	for i := range ordered {
-		if ordered[i].Band == recordOfTheWeek {
-			ordered[i].IsRecordOfTheWeek = true
-			break
-		}
-	}
-
-	// Override ordering rule: record of the week always first.
-	sort.SliceStable(ordered, func(i, j int) bool {
-		return ordered[i].IsRecordOfTheWeek && !ordered[j].IsRecordOfTheWeek
-	})
-
 	return ordered
 }
 
@@ -323,87 +288,6 @@ func getPlaylistTrackIDs(ctx context.Context, client spotify.Client, id spotify.
 	return trackIDs, nil
 }
 
-// MarkFoundTracks marks each highlight track as found when it can be located on Spotify, using
-// the same search and fuzzy-matching logic as playlist creation. Lookups run concurrently and are
-// cached in-memory so listing pages can show a found indicator without repeating the searches on
-// every request.
-func MarkFoundTracks(records []crawler.Record) error {
-	if len(records) == 0 {
-		return nil
-	}
-
-	client, err := myauth.VerifyLogin()
-	if err != nil {
-		return fmt.Errorf("spotify login failed: %w", err)
-	}
-
-	const maxConcurrentLookups = 8
-	sem := make(chan struct{}, maxConcurrentLookups)
-	var wg sync.WaitGroup
-
-	for i := range records {
-		record := records[i]
-		for j := range records[i].Tracks {
-			track := &records[i].Tracks[j]
-			if !track.IsHighlight {
-				continue
-			}
-			key := foundCacheKey(record.Band, track.Trackname)
-
-			if found, ok := lookupFoundCache(key); ok {
-				track.Found = found
-				continue
-			}
-
-			wg.Add(1)
-			sem <- struct{}{}
-			go func(track *crawler.Track, record crawler.Record, key string) {
-				defer wg.Done()
-				defer func() { <-sem }()
-
-				outcome, searchErr := searchSong(context.Background(), &client, track.Trackname, record)
-				if searchErr != nil {
-					slog.Error("found-status search failed",
-						"artist", record.Band,
-						"track", track.Trackname,
-						"error", searchErr,
-					)
-					return
-				}
-
-				found := outcome.ID != ""
-				storeFoundCache(key, found)
-				track.Found = found
-			}(track, record, key)
-		}
-	}
-
-	wg.Wait()
-	return nil
-}
-
-var (
-	foundCacheMu sync.RWMutex
-	foundCache   = make(map[string]bool)
-)
-
-func foundCacheKey(band, trackName string) string {
-	return normalizeForComparison(band) + "\x00" + normalizeForComparison(trackName)
-}
-
-func lookupFoundCache(key string) (bool, bool) {
-	foundCacheMu.RLock()
-	defer foundCacheMu.RUnlock()
-	found, ok := foundCache[key]
-	return found, ok
-}
-
-func storeFoundCache(key string, found bool) {
-	foundCacheMu.Lock()
-	defer foundCacheMu.Unlock()
-	foundCache[key] = found
-}
-
 func calculateSearchSuccessRate(found, total int) float64 {
 	if total == 0 {
 		return 0
@@ -431,6 +315,13 @@ var (
 	bracketFeaturePattern = regexp.MustCompile(`(?i)\s*[\(\[]\s*(?:feat\.?|ft\.?|featuring|with)\s.*$`)
 	// inlineFeaturePattern matches unbracketed "feat. X", "ft. X" or "featuring X" and everything after it.
 	inlineFeaturePattern = regexp.MustCompile(`(?i)\s+(?:feat\.|ft\.|featuring)\s.*$`)
+
+	squareBracketPattern      = regexp.MustCompile(`\[.*?\]`)
+	searchPunctuationPattern  = regexp.MustCompile(`[:\-!?.,;]`)
+	comparePunctuationPattern = regexp.MustCompile(`[:\-!?.,;'"()]`)
+	ampersandPattern          = regexp.MustCompile(`\s*&\s*`)
+	standaloneAndPattern      = regexp.MustCompile(`(?i)\band\b`)
+	whitespacePattern         = regexp.MustCompile(`\s+`)
 )
 
 // removes parts of string that should not be in search term
@@ -445,17 +336,16 @@ func sanitizeTrackname(trackname string) string {
 	// Remove quotes and brackets
 	sanitizedName = strings.ReplaceAll(sanitizedName, "\"", "")
 	sanitizedName = strings.ReplaceAll(sanitizedName, "'", "")
-	sanitizedName = regexp.MustCompile(`\[.*?\]`).ReplaceAllString(sanitizedName, "")
+	sanitizedName = squareBracketPattern.ReplaceAllString(sanitizedName, "")
 
 	// Remove special punctuation that might interfere with search
-	specialChars := regexp.MustCompile(`[:\-!?.,;]`)
-	sanitizedName = specialChars.ReplaceAllString(sanitizedName, " ")
+	sanitizedName = searchPunctuationPattern.ReplaceAllString(sanitizedName, " ")
 
 	// Normalize Unicode characters (remove accents/diacritics)
 	sanitizedName = removeAccents(sanitizedName)
 
 	// Clean up extra spaces
-	sanitizedName = regexp.MustCompile(`\s+`).ReplaceAllString(sanitizedName, " ")
+	sanitizedName = whitespacePattern.ReplaceAllString(sanitizedName, " ")
 	sanitizedName = strings.TrimSpace(sanitizedName)
 
 	return sanitizedName
@@ -473,12 +363,11 @@ func searchTermVariants(searchTerm string) []string {
 	}
 
 	if strings.Contains(searchTerm, "&") {
-		addVariant(regexp.MustCompile(`\s*&\s*`).ReplaceAllString(searchTerm, " and "))
+		addVariant(ampersandPattern.ReplaceAllString(searchTerm, " and "))
 	}
 
-	standaloneAnd := regexp.MustCompile(`(?i)\band\b`)
-	if standaloneAnd.MatchString(searchTerm) {
-		addVariant(standaloneAnd.ReplaceAllString(searchTerm, "&"))
+	if standaloneAndPattern.MatchString(searchTerm) {
+		addVariant(standaloneAndPattern.ReplaceAllString(searchTerm, "&"))
 	}
 
 	return variants
@@ -496,12 +385,11 @@ func normalizeForComparison(s string) string {
 	// Convert to lowercase and remove accents
 	normalized := strings.ToLower(removeAccents(s))
 	// Normalize & <-> "and" so both forms compare equal
-	normalized = regexp.MustCompile(`\s*&\s*`).ReplaceAllString(normalized, " and ")
+	normalized = ampersandPattern.ReplaceAllString(normalized, " and ")
 	// Remove common punctuation that might interfere with comparison
-	specialChars := regexp.MustCompile(`[:\-!?.,;'"()]`)
-	normalized = specialChars.ReplaceAllString(normalized, " ")
+	normalized = comparePunctuationPattern.ReplaceAllString(normalized, " ")
 	// Clean up extra spaces
-	normalized = regexp.MustCompile(`\s+`).ReplaceAllString(normalized, " ")
+	normalized = whitespacePattern.ReplaceAllString(normalized, " ")
 	return strings.TrimSpace(normalized)
 }
 
@@ -515,14 +403,6 @@ func removeDuplicates(sliceList []spotify.ID) []spotify.ID {
 		}
 	}
 	return list
-}
-
-func getPort() string {
-	port := ":8081"
-	if val, ok := os.LookupEnv("FUNCTIONS_CUSTOMHANDLER_PORT"); ok {
-		port = ":" + val
-	}
-	return port
 }
 
 func maxInt(x, y int) int {

@@ -7,10 +7,7 @@ GOVULNCHECK=go run golang.org/x/vuln/cmd/govulncheck@latest
 
 
 token:
-	go run cmd/token/main.go
-
-worker-ingest:
-	WORKER_TASK=ingest go run ./cmd/worker
+	go run ./cmd/token
 
 run-api:
 	go run ./cmd/api

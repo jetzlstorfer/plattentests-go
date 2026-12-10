@@ -51,7 +51,7 @@ PWA <--run status/API-- Blob run state <-----------+
 
 - Plattentests serves ISO-8859-1. Decode via
   `newDocumentFromPlattentestsResponse` and `charset.NewReader`.
-- Prefer `GetRecordsOfTheWeekSafe()` or its context-aware form; do not silently
+- Use `GetRecordsOfTheWeekSafeContext()`; do not silently
   publish empty or malformed crawls.
 - Preserve deterministic result ordering around concurrent fetches.
 - Sanitize artist and track names separately before Spotify searches.
