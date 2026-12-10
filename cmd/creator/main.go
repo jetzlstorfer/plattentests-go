@@ -34,26 +34,12 @@ type Result struct {
 	Records                 []crawler.Record
 	NotFound                []string
 	PlaylistID              string
-	ShowFoundStatus         bool
 	TotalTracks             int
 	FoundTracks             int
 	SearchSuccessRate       float64
 	ComparedToProd          bool
 	NewTracksComparedToProd int
 	AlreadyInProdTracks     int
-}
-
-// CreatePlaylist builds the target Spotify playlist from Plattentests highlights.
-func CreatePlaylist(pid string) (Result, error) {
-	if pid == "" {
-		pid = os.Getenv("PLAYLIST_ID")
-	}
-	slog.Info("fetching records of the week")
-	highlights, err := crawler.GetRecordsOfTheWeekSafe()
-	if err != nil {
-		return Result{}, fmt.Errorf("get records of the week: %w", err)
-	}
-	return CreatePlaylistWithRecords(context.Background(), pid, highlights)
 }
 
 // CreatePlaylistWithRecords builds the target playlist from supplied records.
@@ -71,8 +57,7 @@ func CreatePlaylistWithRecords(ctx context.Context, pid string, highlights []cra
 	slog.InfoContext(ctx, "starting playlist creation", "playlist_id", playlistID)
 	highlights = cloneRecords(highlights)
 
-	// only use the first records up to MAX_RECORDS_OF_THE_WEEK
-	// this is mainly for debugging purposes
+	// Cap the number of records to bound the Spotify searches per run.
 	if len(highlights) > MaxRecordsOfTheWeek {
 		highlights = highlights[0:MaxRecordsOfTheWeek]
 	}
@@ -211,17 +196,11 @@ func CreatePlaylistWithRecords(ctx context.Context, pid string, highlights []cra
 		slog.Info("unmatched playlist track", "track", track)
 	}
 
-	// out some json with all records that should have been added and the once that have not been added
-	outputJSON := make(map[string]interface{})
-	outputJSON["highlights"] = highlights
-	outputJSON["notFound"] = notFound
-
 	foundTracks := total - len(notFound)
 	result := Result{
 		Records:           highlights,
 		NotFound:          notFound,
 		PlaylistID:        string(playlistID),
-		ShowFoundStatus:   true,
 		TotalTracks:       total,
 		FoundTracks:       foundTracks,
 		SearchSuccessRate: calculateSearchSuccessRate(foundTracks, total),
@@ -321,87 +300,6 @@ func getPlaylistTrackIDs(ctx context.Context, client spotify.Client, id spotify.
 	}
 
 	return trackIDs, nil
-}
-
-// MarkFoundTracks marks each highlight track as found when it can be located on Spotify, using
-// the same search and fuzzy-matching logic as playlist creation. Lookups run concurrently and are
-// cached in-memory so listing pages can show a found indicator without repeating the searches on
-// every request.
-func MarkFoundTracks(records []crawler.Record) error {
-	if len(records) == 0 {
-		return nil
-	}
-
-	client, err := myauth.VerifyLogin()
-	if err != nil {
-		return fmt.Errorf("spotify login failed: %w", err)
-	}
-
-	const maxConcurrentLookups = 8
-	sem := make(chan struct{}, maxConcurrentLookups)
-	var wg sync.WaitGroup
-
-	for i := range records {
-		record := records[i]
-		for j := range records[i].Tracks {
-			track := &records[i].Tracks[j]
-			if !track.IsHighlight {
-				continue
-			}
-			key := foundCacheKey(record.Band, track.Trackname)
-
-			if found, ok := lookupFoundCache(key); ok {
-				track.Found = found
-				continue
-			}
-
-			wg.Add(1)
-			sem <- struct{}{}
-			go func(track *crawler.Track, record crawler.Record, key string) {
-				defer wg.Done()
-				defer func() { <-sem }()
-
-				outcome, searchErr := searchSong(context.Background(), &client, track.Trackname, record)
-				if searchErr != nil {
-					slog.Error("found-status search failed",
-						"artist", record.Band,
-						"track", track.Trackname,
-						"error", searchErr,
-					)
-					return
-				}
-
-				found := outcome.ID != ""
-				storeFoundCache(key, found)
-				track.Found = found
-			}(track, record, key)
-		}
-	}
-
-	wg.Wait()
-	return nil
-}
-
-var (
-	foundCacheMu sync.RWMutex
-	foundCache   = make(map[string]bool)
-)
-
-func foundCacheKey(band, trackName string) string {
-	return normalizeForComparison(band) + "\x00" + normalizeForComparison(trackName)
-}
-
-func lookupFoundCache(key string) (bool, bool) {
-	foundCacheMu.RLock()
-	defer foundCacheMu.RUnlock()
-	found, ok := foundCache[key]
-	return found, ok
-}
-
-func storeFoundCache(key string, found bool) {
-	foundCacheMu.Lock()
-	defer foundCacheMu.Unlock()
-	foundCache[key] = found
 }
 
 func calculateSearchSuccessRate(found, total int) float64 {
@@ -515,14 +413,6 @@ func removeDuplicates(sliceList []spotify.ID) []spotify.ID {
 		}
 	}
 	return list
-}
-
-func getPort() string {
-	port := ":8081"
-	if val, ok := os.LookupEnv("FUNCTIONS_CUSTOMHANDLER_PORT"); ok {
-		port = ":" + val
-	}
-	return port
 }
 
 func maxInt(x, y int) int {

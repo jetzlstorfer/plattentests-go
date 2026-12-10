@@ -104,8 +104,8 @@ tactile without turning the app into a dashboard. Real album sleeves sit over
 grooved vinyl and a matte turntable; mineral sage by day becomes charcoal olive
 after hours. Red retains the Plattentests identity and directs attention.
 
-This records the implemented PWA in `web/`, not the legacy `webui/` or the
-standalone concept previews. Ground truth is `web/styles.css`, `web/index.html`,
+This records the implemented PWA in `web/`, not the standalone concept
+previews. Ground truth is `web/styles.css`, `web/index.html`,
 and `web/js/{app,records,theme}.js`. The five-part direction comment retains the
 user-pinned combination and original exploration seed `a35cd6ae`.
 

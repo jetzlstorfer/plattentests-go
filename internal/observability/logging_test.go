@@ -11,7 +11,7 @@ import (
 func TestStandardLoggerUsesJSONHandler(t *testing.T) {
 	previous := slog.Default()
 	var output bytes.Buffer
-	slog.SetDefault(newJSONLogger(&output))
+	slog.SetDefault(newJSONLogger(&output, "test-service"))
 	t.Cleanup(func() {
 		slog.SetDefault(previous)
 	})
@@ -27,5 +27,8 @@ func TestStandardLoggerUsesJSONHandler(t *testing.T) {
 	}
 	if record["level"] != "INFO" {
 		t.Fatalf("unexpected log level: %v", record["level"])
+	}
+	if record["service.name"] != "test-service" {
+		t.Fatalf("unexpected service name: %v", record["service.name"])
 	}
 }

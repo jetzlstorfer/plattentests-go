@@ -238,7 +238,7 @@
   ],
   "narrative": {
     "northStar": "The Listening Crate",
-    "overview": "The user-approved Record Crate + Listening Room combination makes discovery\ntactile without turning the app into a dashboard. Real album sleeves sit over\ngrooved vinyl and a matte turntable; mineral sage by day becomes charcoal olive\nafter hours. Red retains the Plattentests identity and directs attention.\n\nThis records the implemented PWA in `web/`, not the legacy `webui/` or the\nstandalone concept previews. Ground truth is `web/styles.css`, `web/index.html`,\nand `web/js/{app,records,theme}.js`. The five-part direction comment retains the\nuser-pinned combination and original exploration seed `a35cd6ae`.",
+    "overview": "The user-approved Record Crate + Listening Room combination makes discovery\ntactile without turning the app into a dashboard. Real album sleeves sit over\ngrooved vinyl and a matte turntable; mineral sage by day becomes charcoal olive\nafter hours. Red retains the Plattentests identity and directs attention.\n\nThis records the implemented PWA in `web/`, not the standalone concept\npreviews. Ground truth is `web/styles.css`, `web/index.html`,\nand `web/js/{app,records,theme}.js`. The five-part direction comment retains the\nuser-pinned combination and original exploration seed `a35cd6ae`.",
     "keyCharacteristics": [
       "Real source artwork leads; physical depth supports the record, not every container.",
       "One system font, confident headings, restrained metadata, and red actions.",
