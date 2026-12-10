@@ -136,7 +136,7 @@ func TestCreatePlaylistRunIsIdempotent(t *testing.T) {
 	if queued.RunID != firstBody.RunID || queued.Target != playlist.TargetProd {
 		t.Fatalf("queued request = %+v, want run %q, target prod", queued, firstBody.RunID)
 	}
-	stored, _, err := runs.Read(context.Background(), runPath(firstBody.RunID))
+	stored, _, err := runs.Read(context.Background(), playlist.RunPath(firstBody.RunID))
 	if err != nil {
 		t.Fatalf("read stored run: %v", err)
 	}
@@ -201,7 +201,7 @@ func TestGetLatestPlaylistRunReturnsRunForTarget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runs.Write(context.Background(), runPath(run.RunID), runData, store.WriteCondition{}); err != nil {
+	if _, err := runs.Write(context.Background(), playlist.RunPath(run.RunID), runData, store.WriteCondition{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := runs.Write(context.Background(), "runs/latest-test.json", pointer, store.WriteCondition{}); err != nil {

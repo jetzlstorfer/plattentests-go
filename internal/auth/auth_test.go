@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -74,5 +75,42 @@ func TestRetryDelay(t *testing.T) {
 				t.Errorf("retryDelay(%d, %s) = %s, want %s", tt.attempt, tt.baseDelay, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestRetryStopsWhenContextIsCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	calls := 0
+	transient := errors.New("connection reset by peer")
+	err := retry(ctx, "retrying", isRetryableAzureBlobError, func(int) time.Duration { return time.Hour }, func() error {
+		calls++
+		return transient
+	})
+
+	if calls != 1 {
+		t.Fatalf("operation calls = %d, want 1", calls)
+	}
+	if !errors.Is(err, transient) || !errors.Is(err, context.Canceled) {
+		t.Fatalf("retry error = %v, want transient error joined with context.Canceled", err)
+	}
+}
+
+func TestRetryRetriesTransientErrors(t *testing.T) {
+	calls := 0
+	err := retry(context.Background(), "retrying", isRetryableAzureBlobError, func(int) time.Duration { return 0 }, func() error {
+		calls++
+		if calls < 3 {
+			return errors.New("i/o timeout")
+		}
+		return nil
+	})
+
+	if err != nil {
+		t.Fatalf("retry error = %v, want nil", err)
+	}
+	if calls != 3 {
+		t.Fatalf("operation calls = %d, want 3", calls)
 	}
 }

@@ -186,8 +186,9 @@ func TestCountNewTracksComparedToReference(t *testing.T) {
 func TestOrderRecordsForPlaylist(t *testing.T) {
 	records := []crawler.Record{
 		{
-			Band:  "Band A",
-			Score: 7,
+			Band:              "Band A",
+			Score:             7,
+			IsRecordOfTheWeek: true,
 			Tracks: []crawler.Track{
 				{Trackname: "A1"},
 				{Trackname: "A2"},
@@ -210,7 +211,7 @@ func TestOrderRecordsForPlaylist(t *testing.T) {
 		},
 	}
 
-	ordered := orderRecordsForPlaylist(records, "Band A")
+	ordered := orderRecordsForPlaylist(records)
 
 	if len(ordered) != 3 {
 		t.Fatalf("expected 3 records, got %d", len(ordered))

@@ -37,7 +37,9 @@ different facts.
 ## API and worker separation
 
 `cmd/api` serves JSON only. Public snapshot and archive-search reads do not
-perform ingestion. Playlist requests require an Easy Auth validated identity,
+perform ingestion. Archive search returns `502` when Plattentests.de cannot be
+searched, so the PWA reports a failure instead of an empty result. Playlist
+requests require an Easy Auth validated identity,
 an allow-listed `PLAYLIST_ALLOWED_USERS` object ID or principal name, and an
 `Idempotency-Key`. The API saves
 the queued run and dispatch state before replying, allowing a retry with the
