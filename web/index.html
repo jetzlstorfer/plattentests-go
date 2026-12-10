@@ -35,20 +35,6 @@
         </button>
       </div>
     </header>
-    <div class="status-bar">
-      <span>Good records. Every week.</span>
-      <details class="sync-menu" id="sync-menu">
-        <summary aria-label="Data and sync status">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span id="status-label">Loading</span>
-        </summary>
-        <div class="sync-panel">
-          <p class="sync-heading">Your saved highlights</p>
-          <p id="sync-details" aria-live="polite">Checking this device…</p>
-          <button class="button button-secondary" id="sync-now" type="button">Sync now</button>
-        </div>
-      </details>
-    </div>
 
     <main id="app" tabindex="-1">
       <div id="page-content">
@@ -62,6 +48,14 @@
       <footer class="app-footer">
         <p>An independent fan project. Reviews and cover art from <a href="https://www.plattentests.de/" target="_blank" rel="noopener noreferrer">Plattentests.de</a>.</p>
         <p>Saved reviews and tracks work offline. Cover art and Spotify need an internet connection.</p>
+        <details class="sync-menu" id="sync-menu">
+          <summary>
+            <span class="status-dot" aria-hidden="true"></span>
+            Sync status: <span id="status-label">Loading</span>
+          </summary>
+          <p id="sync-details" aria-live="polite">Checking this device…</p>
+          <button class="button button-secondary" id="sync-now" type="button">Sync now</button>
+        </details>
       </footer>
     </main>
 

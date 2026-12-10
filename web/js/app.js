@@ -207,9 +207,7 @@ function renderHighlights() {
   sleeve.append(createCover(record, true));
   const arm = makeElement("span", "deck-arm");
   arm.setAttribute("aria-hidden", "true");
-  deck.append(platter, sleeve, createScore(record, "round-score"), arm,
-    makeElement("span", "deck-name", "PLATTENTESTS · THE LISTENING CRATE"),
-    makeElement("span", "deck-speed", "33⅓ RPM"));
+  deck.append(platter, sleeve, createScore(record, "round-score"), arm);
   stack.append(deck);
   const album = makeElement("div", "combined-album");
   album.append(makeElement("h2", "", record.band), makeElement("p", "", record.name));
@@ -223,9 +221,7 @@ function renderHighlights() {
   action.append(makeElement("p", "session-summary", `${selection.records.length} records · ${count} highlighted tracks`));
   const listen = makeElement("a", "button button-primary", "Listen to the playlist");
   listen.href = "#playlist";
-  action.append(listen, makeElement("p", "fineprint", state.saved
-    ? "Reviews saved on your device. Listening on Spotify, online."
-    : "Reviews loaded, not saved on this device. Listening on Spotify, online."));
+  action.append(listen);
   opening.append(intro, stack, album, action);
   const collection = makeElement("section", "collection");
   const heading = makeElement("div", "section-title");
