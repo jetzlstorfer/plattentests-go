@@ -61,6 +61,12 @@ then run `make web-install` and `make run-ui` in a new container terminal.
 Container CLI sign-ins are not carried across rebuilds; use
 `gh auth login` and `az login --use-device-code` when needed.
 
+The devcontainer keeps `web/node_modules/` and `web/dist/` in container-managed
+Linux volumes, owned by the container user. This avoids npm `chmod` and build
+permission errors on Windows/WSL bind mounts with Podman. Rebuild the container
+to apply the mounts, then run `make web-install` and `make run-ui` again.
+Do not run npm with `sudo`; the setup command only uses it to set volume ownership.
+
 Go 1.27.5 fixes the standard-library vulnerabilities reported in
 GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051, and
 GO-2026-7052. Verify the compiler with `go version` and scan all packages and
