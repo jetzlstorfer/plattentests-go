@@ -3,11 +3,14 @@ export
 
 GOVULNCHECK=go run golang.org/x/vuln/cmd/govulncheck@latest
 
-.PHONY: token run-api run-worker-ingest run-worker-playlist web-install web-build web-test lint test govulncheck govulncheck-fix docker-api-build docker-worker-build
+.PHONY: token run-ui run-api run-worker-ingest run-worker-playlist web-install web-build web-test lint test govulncheck govulncheck-fix docker-api-build docker-worker-build
 
 
 token:
 	go run ./cmd/token
+
+run-ui: web-build
+	cd web && npm start
 
 run-api:
 	go run ./cmd/api

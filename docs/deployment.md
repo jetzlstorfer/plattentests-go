@@ -116,6 +116,13 @@ Optional variables override `AZURE_RESOURCE_GROUP` (default
   pulls them without registry credentials.
 - `lint.yml` runs Go lint plus the PWA Node tests and bundle build.
 
+The API and worker builders use Go 1.27.5, matching the minimum version in
+`go.mod`. Go standard-library security fixes require rebuilding binaries:
+after merging a compiler update, run `deploy-backend.yml` from `main` to
+rebuild and redeploy the API and both worker jobs. Updating the source or
+restarting existing images alone does not patch their compiled-in standard
+library.
+
 ## Custom domain
 
 1. Point a DNS-only (not proxied) `CNAME` for the PWA host at the

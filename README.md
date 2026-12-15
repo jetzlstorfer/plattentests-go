@@ -27,7 +27,7 @@ docs/legacy/       Screenshots of the retired server-rendered web UI
 
 ## Local development
 
-Requirements: Go 1.27+, Node.js 22+, and `.env` copied from `env.sample`.
+Requirements: Go 1.27.5+, Node.js 22+, and `.env` copied from `env.sample`.
 
 ```bash
 go test ./...
@@ -35,6 +35,7 @@ make lint
 make web-install
 make web-test
 make web-build
+make run-ui
 make run-api
 make run-worker-ingest
 make run-worker-playlist
@@ -46,10 +47,32 @@ The PWA build places deployable static files in `web/dist/`; its browser config
 is generated from `PWA_*` environment variables. Do not commit `.env`, Spotify
 credentials, Azure keys, or OAuth tokens.
 
-The devcontainer uses Go 1.27 and includes the Azure CLI and GitHub CLI. To use
-it, open the repository in VS Code and choose **Dev Containers: Reopen in
-Container**. Container CLI sign-ins are not carried across rebuilds; use
+After `make web-install`, run `make run-ui` to build and serve the UI at
+http://127.0.0.1:5173. Stop with Ctrl+C; restart the command after UI changes.
+The static server does not start or proxy the API. Set `PWA_API_BASE_URL` and
+`PWA_SNAPSHOT_BASE_URL` in `.env` to connect to a configured backend.
+
+The devcontainer installs Go 1.27.5 and Node.js 22 (including npm) using the Go
+and Node Features, and includes the Azure CLI and GitHub CLI.
+To use it, open the repository in VS Code and choose
+**Dev Containers: Reopen in Container**. Rebuild an existing devcontainer to
+apply these tools. If `npm` is not found, run **Dev Containers: Rebuild Container**,
+then run `make web-install` and `make run-ui` in a new container terminal.
+Container CLI sign-ins are not carried across rebuilds; use
 `gh auth login` and `az login --use-device-code` when needed.
+
+The devcontainer keeps `web/node_modules/` and `web/dist/` in container-managed
+Linux volumes, owned by the container user. This avoids npm `chmod` and build
+permission errors on Windows/WSL bind mounts with Podman. Rebuild the container
+to apply the mounts, then run `make web-install` and `make run-ui` again.
+Do not run npm with `sudo`; the setup command only uses it to set volume ownership.
+
+Go 1.27.5 fixes the standard-library vulnerabilities reported in
+GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051, and
+GO-2026-7052. Verify the compiler with `go version` and scan all packages and
+tests with `go run golang.org/x/vuln/cmd/govulncheck@latest -test ./...`.
+Keep the minimum Go version, container builders, and devcontainer Go Feature
+version aligned when applying future Go security updates.
 
 ## Authentication and deployment
 

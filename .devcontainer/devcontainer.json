@@ -3,8 +3,17 @@
 	"name": "Plattentests",
 	"image": "mcr.microsoft.com/devcontainers/go:1.27-bookworm",
 	"runArgs": [ "--cap-add=SYS_PTRACE", "--security-opt", "seccomp=unconfined" ],
-	"forwardPorts": [8080, 8081],
+	"mounts": [
+		"source=${devcontainerId}-web-node-modules,target=${containerWorkspaceFolder}/web/node_modules,type=volume",
+		"source=${devcontainerId}-web-dist,target=${containerWorkspaceFolder}/web/dist,type=volume"
+	],
+	"postCreateCommand": "sudo -A chown -R \"$(id -u):$(id -g)\" web/node_modules web/dist",
+	"forwardPorts": [5173, 8080, 8081],
 	"portsAttributes": {
+		"5173": {
+			"label": "Plattentests UI",
+			"onAutoForward": "notify"
+		},
 		"8080": {
 			"label": "Plattentests API",
 			"onAutoForward": "notify"
@@ -30,6 +39,13 @@
 	},
 	"remoteUser": "vscode",
 	"features": {
+		"ghcr.io/devcontainers/features/go:1": {
+			"version": "1.27.5",
+			"installGoTools": false
+		},
+		"ghcr.io/devcontainers/features/node:1": {
+			"version": "22"
+		},
 		"ghcr.io/devcontainers/features/azure-cli:1": {},
 		"ghcr.io/devcontainers/features/common-utils:2": {},
 		"ghcr.io/devcontainers/features/github-cli:1": {}
