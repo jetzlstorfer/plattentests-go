@@ -30,6 +30,10 @@
 	},
 	"remoteUser": "vscode",
 	"features": {
+		"ghcr.io/devcontainers/features/go:1": {
+			"version": "1.27.5",
+			"installGoTools": false
+		},
 		"ghcr.io/devcontainers/features/azure-cli:1": {},
 		"ghcr.io/devcontainers/features/common-utils:2": {},
 		"ghcr.io/devcontainers/features/github-cli:1": {}

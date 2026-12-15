@@ -27,7 +27,7 @@ docs/legacy/       Screenshots of the retired server-rendered web UI
 
 ## Local development
 
-Requirements: Go 1.27+, Node.js 22+, and `.env` copied from `env.sample`.
+Requirements: Go 1.27.5+, Node.js 22+, and `.env` copied from `env.sample`.
 
 ```bash
 go test ./...
@@ -46,10 +46,18 @@ The PWA build places deployable static files in `web/dist/`; its browser config
 is generated from `PWA_*` environment variables. Do not commit `.env`, Spotify
 credentials, Azure keys, or OAuth tokens.
 
-The devcontainer uses Go 1.27 and includes the Azure CLI and GitHub CLI. To use
-it, open the repository in VS Code and choose **Dev Containers: Reopen in
-Container**. Container CLI sign-ins are not carried across rebuilds; use
+The devcontainer installs Go 1.27.5 using the Go Feature and includes the Azure
+CLI and GitHub CLI. To use it, open the repository in VS Code and choose
+**Dev Containers: Reopen in Container**. Rebuild an existing devcontainer to
+apply the patched compiler. Container CLI sign-ins are not carried across rebuilds; use
 `gh auth login` and `az login --use-device-code` when needed.
+
+Go 1.27.5 fixes the standard-library vulnerabilities reported in
+GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051, and
+GO-2026-7052. Verify the compiler with `go version` and scan all packages and
+tests with `go run golang.org/x/vuln/cmd/govulncheck@latest -test ./...`.
+Keep the minimum Go version, container builders, and devcontainer Go Feature
+version aligned when applying future Go security updates.
 
 ## Authentication and deployment
 
