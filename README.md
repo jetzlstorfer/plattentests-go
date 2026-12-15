@@ -35,6 +35,7 @@ make lint
 make web-install
 make web-test
 make web-build
+make run-ui
 make run-api
 make run-worker-ingest
 make run-worker-playlist
@@ -46,10 +47,18 @@ The PWA build places deployable static files in `web/dist/`; its browser config
 is generated from `PWA_*` environment variables. Do not commit `.env`, Spotify
 credentials, Azure keys, or OAuth tokens.
 
-The devcontainer installs Go 1.27.5 using the Go Feature and includes the Azure
-CLI and GitHub CLI. To use it, open the repository in VS Code and choose
+After `make web-install`, run `make run-ui` to build and serve the UI at
+http://127.0.0.1:5173. Stop with Ctrl+C; restart the command after UI changes.
+The static server does not start or proxy the API. Set `PWA_API_BASE_URL` and
+`PWA_SNAPSHOT_BASE_URL` in `.env` to connect to a configured backend.
+
+The devcontainer installs Go 1.27.5 and Node.js 22 (including npm) using the Go
+and Node Features, and includes the Azure CLI and GitHub CLI.
+To use it, open the repository in VS Code and choose
 **Dev Containers: Reopen in Container**. Rebuild an existing devcontainer to
-apply the patched compiler. Container CLI sign-ins are not carried across rebuilds; use
+apply these tools. If `npm` is not found, run **Dev Containers: Rebuild Container**,
+then run `make web-install` and `make run-ui` in a new container terminal.
+Container CLI sign-ins are not carried across rebuilds; use
 `gh auth login` and `az login --use-device-code` when needed.
 
 Go 1.27.5 fixes the standard-library vulnerabilities reported in
