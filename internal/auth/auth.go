@@ -36,7 +36,7 @@ const (
 var SpotifyAuthenticator = spotifyauth.New(spotifyauth.WithRedirectURL(RedirectURI), spotifyauth.WithScopes(spotifyauth.ScopePlaylistModifyPrivate, spotifyauth.ScopePlaylistModifyPublic))
 
 // ErrSpotifyReauthorizationRequired indicates that Spotify rejected the stored refresh token.
-var ErrSpotifyReauthorizationRequired = errors.New("Spotify authorization must be renewed")
+var ErrSpotifyReauthorizationRequired = errors.New("spotify authorization must be renewed")
 
 type configuration struct {
 	TokenFile       string `envconfig:"TOKEN_FILE" required:"true"`
