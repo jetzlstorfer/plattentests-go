@@ -41,7 +41,7 @@ test("archive results survive record navigation and Back, but clear when the que
   });
   const root = new Element("main");
   for (const id of ["page-content", "playlist-controls", "spotify-preview", "status-label",
-    "sync-menu", "sync-details", "sync-now", "refresh-content", "app"]) {
+    "sync-menu", "sync-details", "sync-now", "app"]) {
     const element = new Element("div");
     element.id = id;
     root.append(element);
@@ -107,11 +107,11 @@ test("archive results survive record navigation and Back, but clear when the que
   input().value = "Something else";
   input().listeners.input();
   assert.equal(results().children[0].textContent, "0 saved highlights");
-  const refreshButton = find((element) => element.id === "refresh-content");
-  assert.equal(refreshButton.textContent, "Refresh content");
-  while (snapshotRequests === 0 || refreshButton.disabled) await setImmediate();
+  const syncButton = find((element) => element.id === "sync-now");
+  assert.equal(syncButton.textContent, "Refresh content");
+  while (snapshotRequests === 0 || syncButton.disabled) await setImmediate();
   const previousSnapshotRequests = snapshotRequests;
-  refreshButton.listeners.click();
-  while (refreshButton.disabled) await setImmediate();
+  syncButton.listeners.click();
+  while (syncButton.disabled) await setImmediate();
   assert.equal(snapshotRequests, previousSnapshotRequests + 1);
 });
