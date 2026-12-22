@@ -69,6 +69,7 @@ h2 { font-size: 24px; line-height: 1.2; letter-spacing: -.025em; }
 .sync-menu[data-state="missing"] .status-dot { background: var(--red); }
 #sync-details { margin: 12px 0; font-size: 13px; line-height: 1.6; }
 #app { max-width: 1160px; margin: auto; padding: 0 max(22px, env(safe-area-inset-left)) 24px; min-height: calc(100dvh - 200px); }
+.page-actions { display: flex; justify-content: flex-end; padding-top: 12px; }
 .hero { padding: 22px 0; }
 .subtitle { margin-top: 16px; max-width: 65ch; color: var(--muted); font-size: 14px; line-height: 1.65; }
 .combined-opening { display: grid; grid-template-areas: "intro" "deck" "album" "action"; padding: 12px 0 32px; }
