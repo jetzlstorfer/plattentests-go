@@ -41,7 +41,7 @@ test("archive results survive record navigation and Back, but clear when the que
   });
   const root = new Element("main");
   for (const id of ["page-content", "playlist-controls", "spotify-preview", "status-label",
-    "sync-menu", "sync-details", "sync-now", "app"]) {
+    "sync-menu", "sync-details", "sync-now", "refresh-content", "app"]) {
     const element = new Element("div");
     element.id = id;
     root.append(element);
@@ -58,6 +58,7 @@ test("archive results survive record navigation and Back, but clear when the que
   const location = { hash: "#search", href: "https://example.test/#search" };
   const listeners = {};
   let archiveRequests = 0;
+  let snapshotRequests = 0;
   const record = {
     Band: "Archive artist", Recordname: "Archive album",
     Link: "https://www.plattentests.de/rezi.php?show=123", Tracks: []
@@ -72,6 +73,10 @@ test("archive results survive record navigation and Back, but clear when the que
     localStorage: { getItem: () => null },
     URL, URLSearchParams, AbortController, setTimeout, clearTimeout, console,
     fetch: async (url) => {
+      if (url === "/api/snapshots/current") {
+        snapshotRequests++;
+        return { ok: false, status: 503 };
+      }
       if (!url.startsWith("/api/search?")) return { ok: false, status: 503 };
       archiveRequests++;
       return {
@@ -102,4 +107,11 @@ test("archive results survive record navigation and Back, but clear when the que
   input().value = "Something else";
   input().listeners.input();
   assert.equal(results().children[0].textContent, "0 saved highlights");
+  const refreshButton = find((element) => element.id === "refresh-content");
+  assert.equal(refreshButton.textContent, "Refresh content");
+  while (snapshotRequests === 0 || refreshButton.disabled) await setImmediate();
+  const previousSnapshotRequests = snapshotRequests;
+  refreshButton.listeners.click();
+  while (refreshButton.disabled) await setImmediate();
+  assert.equal(snapshotRequests, previousSnapshotRequests + 1);
 });
