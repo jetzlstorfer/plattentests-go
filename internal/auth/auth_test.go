@@ -3,9 +3,36 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
+
+	"golang.org/x/oauth2"
 )
+
+func TestTokenRefreshError(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"revoked refresh token", &oauth2.RetrieveError{ErrorCode: "invalid_grant"}, true},
+		{"wrapped invalid grant", fmt.Errorf("refresh: %w", &oauth2.RetrieveError{ErrorCode: "invalid_grant"}), true},
+		{"invalid client", &oauth2.RetrieveError{ErrorCode: "invalid_client"}, false},
+		{"network failure", errors.New("connection reset"), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tokenRefreshError(tt.err)
+			if errors.Is(got, ErrSpotifyReauthorizationRequired) != tt.want {
+				t.Fatalf("tokenRefreshError(%v) = %v, reauthorization = %t", tt.err, got, tt.want)
+			}
+			if !errors.Is(got, tt.err) {
+				t.Fatalf("tokenRefreshError(%v) did not preserve the underlying error", tt.err)
+			}
+		})
+	}
+}
 
 func TestIsRetryableOAuthError(t *testing.T) {
 	tests := []struct {
