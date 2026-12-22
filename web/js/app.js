@@ -15,6 +15,7 @@ const statusLabel = document.querySelector("#status-label");
 const statusMenu = document.querySelector("#sync-menu");
 const syncDetails = document.querySelector("#sync-details");
 const syncButton = document.querySelector("#sync-now");
+const refreshButton = document.querySelector("#refresh-content");
 
 const state = {
   snapshot: null,
@@ -95,6 +96,8 @@ function updateStatus() {
   syncDetails.textContent = details.join(" ");
   syncButton.disabled = state.syncing || !navigator.onLine;
   syncButton.textContent = state.syncing ? "Syncing…" : "Sync now";
+  refreshButton.disabled = state.syncing || !navigator.onLine;
+  refreshButton.textContent = state.syncing ? "Refreshing…" : "Refresh content";
 }
 
 function createHero(title, subtitle) {
@@ -818,6 +821,7 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 syncButton.addEventListener("click", () => void syncNow());
+refreshButton.addEventListener("click", () => void syncNow());
 
 async function start() {
   const authRedirect = isAuthRedirectHash(location.hash);
