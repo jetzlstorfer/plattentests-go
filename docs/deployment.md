@@ -123,6 +123,19 @@ rebuild and redeploy the API and both worker jobs. Updating the source or
 restarting existing images alone does not patch their compiled-in standard
 library.
 
+## Reconnect Spotify
+
+If a playlist run reports that Spotify authorization expired or was revoked,
+retrying will not restore the stored refresh token. In a trusted local
+environment, configure `.env` with the Spotify client credentials and the
+production `AZ_ACCOUNT`, `AZ_KEY`, `AZ_CONTAINER`, and `TOKEN_FILE` values.
+The container and token file must match the playlist worker's configuration.
+Run `make token`, open the printed Spotify authorization URL, and sign in as
+the account that owns the target playlists. The callback saves the new token
+locally and uploads it to the private token blob. Keep the local token and
+credentials private. Then retry the playlist run; no backend redeployment is
+needed to replace the token.
+
 ## Custom domain
 
 1. Point a DNS-only (not proxied) `CNAME` for the PWA host at the

@@ -35,6 +35,9 @@ const (
 // SpotifyAuthenticator performs Spotify OAuth flows for playlist scopes.
 var SpotifyAuthenticator = spotifyauth.New(spotifyauth.WithRedirectURL(RedirectURI), spotifyauth.WithScopes(spotifyauth.ScopePlaylistModifyPrivate, spotifyauth.ScopePlaylistModifyPublic))
 
+// ErrSpotifyReauthorizationRequired indicates that Spotify rejected the stored refresh token.
+var ErrSpotifyReauthorizationRequired = errors.New("Spotify authorization must be renewed")
+
 type configuration struct {
 	TokenFile       string `envconfig:"TOKEN_FILE" required:"true"`
 	AzAccountName   string `envconfig:"AZ_ACCOUNT" required:"true"`
@@ -90,7 +93,7 @@ func VerifyLogin(ctx context.Context) (spotify.Client, error) {
 		return tokenErr
 	})
 	if err != nil {
-		return spotify.Client{}, fmt.Errorf("retrieve token from client: %w", err)
+		return spotify.Client{}, tokenRefreshError(err)
 	}
 	if newToken.AccessToken != token.AccessToken {
 		slog.InfoContext(ctx, "refreshed Spotify token; saving it")
@@ -112,6 +115,14 @@ func VerifyLogin(ctx context.Context) (spotify.Client, error) {
 	slog.InfoContext(ctx, "authenticated Spotify user", "user_id", user.ID)
 
 	return *client, nil
+}
+
+func tokenRefreshError(err error) error {
+	var oauthErr *oauth2.RetrieveError
+	if errors.As(err, &oauthErr) && oauthErr.ErrorCode == "invalid_grant" {
+		return fmt.Errorf("retrieve token from client: %w: %w", ErrSpotifyReauthorizationRequired, err)
+	}
+	return fmt.Errorf("retrieve token from client: %w", err)
 }
 
 // SaveToken writes token to the local TOKEN_FILE with owner-only permissions

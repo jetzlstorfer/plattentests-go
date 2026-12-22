@@ -12,6 +12,7 @@ import (
 
 	"github.com/jetzlstorfer/plattentests-go/cmd/crawler"
 	"github.com/jetzlstorfer/plattentests-go/cmd/creator"
+	"github.com/jetzlstorfer/plattentests-go/internal/auth"
 	"github.com/jetzlstorfer/plattentests-go/internal/observability"
 	"github.com/jetzlstorfer/plattentests-go/internal/playlist"
 	"github.com/jetzlstorfer/plattentests-go/internal/snapshot"
@@ -195,7 +196,7 @@ func runPlaylist(ctx context.Context, config configuration) error {
 	result, err := creator.CreatePlaylistWithRecords(ctx, playlistID, value.ToCrawlerRecords())
 	if err != nil {
 		slog.ErrorContext(ctx, "playlist run failed", "run_id", run.RunID, "error", err)
-		return finishPlaylistFailure(ctx, queue, runs, *message, run, "Playlist creation failed. Please try again later.")
+		return finishPlaylistFailure(ctx, queue, runs, *message, run, playlistFailureMessage(err))
 	}
 	recordSnapshot, err := snapshot.New(result.Records, time.Now())
 	if err != nil {
@@ -217,6 +218,13 @@ func runPlaylist(ctx context.Context, config configuration) error {
 	}
 	run.Records = recordSnapshot.Records
 	return completeQueueMessage(ctx, queue, runs, *message, run)
+}
+
+func playlistFailureMessage(err error) string {
+	if errors.Is(err, auth.ErrSpotifyReauthorizationRequired) {
+		return "Spotify authorization expired or was revoked. The administrator must reconnect Spotify before retrying."
+	}
+	return "Playlist creation failed. Please try again later."
 }
 
 func finishPlaylistFailure(ctx context.Context, queue store.MessageQueue, runs store.BlobStore, message store.QueueMessage, run playlist.Run, messageText string) error {
