@@ -13,7 +13,7 @@ require (
 	github.com/agnivade/levenshtein v1.2.2
 
 	// Web framework and HTTP utilities
-	github.com/gin-gonic/gin v1.12.0
+	github.com/gin-gonic/gin v1.13.0
 
 	// Configuration management
 	github.com/kelseyhightower/envconfig v1.4.0
